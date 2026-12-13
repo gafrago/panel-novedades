@@ -265,9 +265,10 @@ const $=id=>document.getElementById(id);
 const val=id=>{const e=$(id);return e?e.value.trim():''};
 const P=id=>db.personal.find(p=>p.id==id);
 const T=id=>db.tareas.find(t=>t.id==id);
-const pname=id=>{if(id===null||id===undefined||id==='')return 'Yo (Jefe)';const p=P(id);return p?((p.grado?p.grado+' ':'')+p.apellido+(p.nombre?', '+p.nombre:'')):'—'};
+const pname=id=>{if(id===null||id===undefined||id==='')return 'Yo (Jefe)';if(id===0||id==='0')return 'Sin asignar';const p=P(id);return p?((p.grado?p.grado+' ':'')+p.apellido+(p.nombre?', '+p.nombre:'')):'—'};
 const opts=(arr,sel,blank)=>(blank!==undefined?`<option value="">${esc(blank)}</option>`:'')+arr.map(o=>{const v=typeof o==='object'?o.v:o,l=typeof o==='object'?o.l:o;return`<option value="${esc(v)}"${String(v)===String(sel??'')?' selected':''}>${esc(l)}</option>`}).join('');
-const personOpts=(sel,blank='Yo (Jefe)')=>opts(db.personal.filter(p=>!p.baja||p.id==sel).sort((a,b)=>a.apellido.localeCompare(b.apellido)).map(p=>({v:p.id,l:pname(p.id)})),sel,blank);
+const pshort=id=>{if(id==null||id==='')return 'Yo (Jefe)';if(id===0)return 'Sin asignar';const p=P(id);return p?((p.grado?p.grado+' ':'')+p.apellido):'—'};
+const personOpts=(sel,blank='Yo (Jefe)',sa)=>(sa?`<option value="">Yo (Jefe)</option><option value="0"${String(sel)==='0'?' selected':''}>Sin asignar</option>`:'')+opts(db.personal.filter(p=>!p.baja||p.id==sel).sort((a,b)=>a.apellido.localeCompare(b.apellido)).map(p=>({v:p.id,l:pname(p.id)})),sel,sa?undefined:blank);
 const codeTipo=t=>(TIPOS_NOV.find(x=>x.t===t)||{c:'O'}).c;
 const estPill=e=>`<span class="pill e-${e.replace(/ /g,'-')}">${esc(e)}</span>`;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -375,7 +376,7 @@ function rTablero(al){const t=today(),c=db.config,R=rango(ui.per);
   <div class="card"><h2>Tareas cumplidas <small>${perL}</small></h2>${barsV(serieCumplidas(ui.per==='hoy'?rango('semana'):R,db.tareas))}${ui.per==='hoy'?'<div class="muted small" style="margin-top:6px">Se muestra la semana para dar contexto.</div>':''}</div>
   <div class="card"><h2>Tareas abiertas por estado</h2>${barsH(countBy(ab,x=>x.estado,ESTADOS.filter(e=>!CERRADOS.includes(e))),'No hay tareas abiertas')}</div>
   <div class="card"><h2>Tareas abiertas por sección</h2>${barsH(countBy(ab,x=>x.seccion),'No hay tareas abiertas')}</div>
-  <div class="card"><h2>Carga de trabajo por responsable <small>tareas abiertas</small></h2>${barsH(countBy(ab,x=>x.respId==null?'Yo (Jefe)':(P(x.respId)?((P(x.respId).grado?P(x.respId).grado+' ':'')+P(x.respId).apellido):'—')).slice(0,10),'No hay tareas abiertas')}</div>
+  <div class="card"><h2>Carga de trabajo por responsable <small>tareas abiertas</small></h2>${barsH(countBy(ab,x=>pshort(x.respId)).slice(0,10),'No hay tareas abiertas')}</div>
  </div>`}
 function presetT(p){ui.f={q:'',estado:p==='cump'?'Cumplida':'abiertas',sec:'',resp:'',origen:'',preset:p==='abiertas'||p==='cump'?'':p};go('tareas')}
 
@@ -388,7 +389,7 @@ function filtrarTareas(al){const f=ui.f,t=today();const q=f.q.toLowerCase();
   if(f.resp!==''){if(f.resp==='yo'?x.respId!=null:String(x.respId)!==f.resp)return false}
   if(f.origen&&x.origen!==f.origen)return false;
   if(f.preset){const ks=al.filter(a=>a.tid===x.id).map(a=>a.k);if(f.preset==='sinnov'?!(ks.includes('sinnov')||ks.includes('susp')):f.preset==='alerta'?!ks.length:!ks.includes(f.preset))return false}
-  if(q&&!(x.titulo+' '+x.detalle+' '+x.ref+' '+pname(x.respId)+' '+x.hist.map(h=>h.t).join(' ')).toLowerCase().includes(q))return false;
+  if(q&&!(x.titulo+' '+x.detalle+' '+x.ref+' '+(x.solicitante||'')+' '+pname(x.respId)+' '+x.hist.map(h=>h.t).join(' ')).toLowerCase().includes(q))return false;
   return true})}
 function rTareas(al){const f=ui.f;const list=filtrarTareas(al);
  const lvO=x=>{const a=nivelTarea(x,al);return a?(a.l==='good'?5:LVL[a.l].o):9};
@@ -398,7 +399,7 @@ function rTareas(al){const f=ui.f;const list=filtrarTareas(al);
   <input id="fq" placeholder="Buscar (título, detalle, ref. GDE, persona…)" value="${esc(f.q)}" oninput="ui.f.q=this.value;rerenderList()" style="min-width:260px">
   <select onchange="ui.f.estado=this.value;render()">${opts([{v:'abiertas',l:'Abiertas'},{v:'todas',l:'Todas'},...ESTADOS],f.estado)}</select>
   <select onchange="ui.f.sec=this.value;render()">${opts(db.config.secciones,f.sec,'Todas las secciones')}</select>
-  <select onchange="ui.f.resp=this.value;render()"><option value="">Todos los responsables</option><option value="yo" ${f.resp==='yo'?'selected':''}>Yo (Jefe)</option>${db.personal.map(p=>`<option value="${p.id}" ${String(p.id)===f.resp?'selected':''}>${esc(pname(p.id))}</option>`).join('')}</select>
+  <select onchange="ui.f.resp=this.value;render()"><option value="">Todos los responsables</option><option value="yo" ${f.resp==='yo'?'selected':''}>Yo (Jefe)</option><option value="0" ${f.resp==='0'?'selected':''}>Sin asignar</option>${db.personal.map(p=>`<option value="${p.id}" ${String(p.id)===f.resp?'selected':''}>${esc(pname(p.id))}</option>`).join('')}</select>
   <select onchange="ui.f.origen=this.value;render()">${opts(ORIGENES,f.origen,'Todo origen')}</select>
   <select onchange="ui.f.preset=this.value;render()">${opts(Object.entries(presetN).map(([v,l])=>({v,l})),f.preset,'Sin filtro de alerta')}</select>
   <div class="spacer"></div>
@@ -421,27 +422,32 @@ function openTareaForm(id,pre){const x=id?T(id):Object.assign({titulo:'',detalle
  <label class="f full">Título *<input id="f_tit" value="${esc(x.titulo)}" placeholder="Ej.: Reparar enlace radio torre de control"></label>
  <label class="f full">Detalle<textarea id="f_det">${esc(x.detalle)}</textarea></label>
  <label class="f">Sección<select id="f_sec">${opts(db.config.secciones,x.seccion)}</select></label>
- <label class="f">Responsable<select id="f_resp">${personOpts(x.respId)}</select></label>
+ <label class="f">Responsable<select id="f_resp">${personOpts(x.respId,'Yo (Jefe)',true)}</select></label>
  <label class="f">Origen<select id="f_ori">${opts(ORIGENES,x.origen)}</select></label>
  <label class="f">Recibido por<select id="f_can">${opts(CANALES,x.canal)}</select></label>
- <label class="f full">Referencia (N.º GDE, asunto del correo, quién lo pidió…)<input id="f_ref" value="${esc(x.ref)}"></label>
+ <label class="f">Referencia (N.º de pedido, GDE, asunto del correo…)<input id="f_ref" value="${esc(x.ref)}"></label>
+ <label class="f">Solicitado por<input id="f_sol" value="${esc(x.solicitante||'')}" placeholder="Quién lo pidió"></label>
  <label class="f">Prioridad<select id="f_pri">${opts(PRIORIDADES,x.prioridad)}</select></label>
- <label class="f">Estado<select id="f_est">${opts(ESTADOS,x.estado)}</select></label>
+ <label class="f">Estado<select id="f_est" onchange="if(CERRADOS.includes(this.value)&&!$('f_cierre').value)$('f_cierre').value=today()">${opts(ESTADOS,x.estado)}</select></label>
  <label class="f">Fecha de alta<input type="date" id="f_alta" value="${x.alta||''}"></label>
- <label class="f">Plazo (vencimiento)<input type="date" id="f_plazo" value="${x.plazo||''}"></label></div>`,
+ <label class="f">Plazo (vencimiento)<input type="date" id="f_plazo" value="${x.plazo||''}"></label>
+ <label class="f">Fecha de cierre (si está cumplida o cancelada)<input type="date" id="f_cierre" value="${x.cierre||''}"></label></div>`,
  `${id?`<button class="btn danger" onclick="delTarea(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveTarea(${id||0})">Guardar</button>`);
  setTimeout(()=>$('f_tit')?.focus(),50)}
 function saveTarea(id){const titulo=val('f_tit');if(!titulo){toast('Falta el título');return}
+ const cin=val('f_cierre');if(cin&&val('f_alta')&&cin<val('f_alta')){toast('La fecha de cierre es anterior a la de alta');return}
  const t=today();let x=id?T(id):null;const prevE=x?x.estado:null;
- const data={titulo,detalle:val('f_det'),seccion:val('f_sec'),respId:val('f_resp')?Number(val('f_resp')):null,origen:val('f_ori'),canal:val('f_can'),ref:val('f_ref'),prioridad:val('f_pri'),estado:val('f_est'),alta:val('f_alta')||t,plazo:val('f_plazo')||null};
- if(!x){x=Object.assign({id:nid(),hist:[{f:data.alta,t:`Alta: ${data.origen} (${data.canal})`,e:data.estado}],ultNov:data.alta,cierre:null},data);db.tareas.push(x)}
- else{Object.assign(x,data);if(prevE!==data.estado){x.hist.push({f:t,t:'Cambio de estado',e:data.estado});x.ultNov=t}}
- setCierre(x,t);save();const pf=ui.parteFor;closeM();toast('Tarea guardada');
+ const data={titulo,detalle:val('f_det'),seccion:val('f_sec'),respId:val('f_resp')?Number(val('f_resp')):null,origen:val('f_ori'),canal:val('f_can'),ref:val('f_ref'),solicitante:val('f_sol'),prioridad:val('f_pri'),estado:val('f_est'),alta:val('f_alta')||t,plazo:val('f_plazo')||null};
+ const cerr=CERRADOS.includes(data.estado);data.cierre=cerr?(cin||(x&&x.cierre)||t):null;
+ if(!x){x=Object.assign({id:nid(),hist:[{f:data.alta,t:`Alta: ${data.origen} (${data.canal})`+(data.solicitante?' · Pidió: '+data.solicitante:''),e:cerr?'A realizar':data.estado}],ultNov:cerr?data.cierre:data.alta},data);if(cerr)x.hist.push({f:data.cierre,t:data.estado,e:data.estado});db.tareas.push(x)}
+ else{Object.assign(x,data);if(prevE!==data.estado){const f=cerr?data.cierre:t;x.hist.push({f,t:'Cambio de estado',e:data.estado});x.ultNov=f}}
+ save();const pf=ui.parteFor;closeM();toast('Tarea guardada');
  render();if(pf!==null)openParte(pf)}
 function delTarea(id){if(!confirm('¿Eliminar esta tarea y todo su historial?'))return;db.tareas=db.tareas.filter(x=>x.id!==id);save();closeM();render();toast('Tarea eliminada')}
 function openTarea(id,focusNov){const x=T(id);if(!x)return;const al=alertas().filter(a=>a.tid===id);
  modal(esc(x.titulo),`<div class="row" style="margin-bottom:10px">${estPill(x.estado)} <span class="pill">Prioridad ${esc(x.prioridad)}</span> ${al.map(a=>lvTag(a)).join(' ')}</div>
  <table class="small"><tr><td class="muted">Responsable</td><td>${esc(pname(x.respId))}</td><td class="muted">Sección</td><td>${esc(x.seccion)}</td></tr>
+ <tr><td class="muted">Solicitó</td><td>${esc(x.solicitante||'—')}</td><td class="muted">Importado de</td><td>${esc(x.ext?x.ext.split('#')[0]:'—')}</td></tr>
  <tr><td class="muted">Origen</td><td>${esc(x.origen)} · ${esc(x.canal)}</td><td class="muted">Referencia</td><td>${esc(x.ref||'—')}</td></tr>
  <tr><td class="muted">Alta</td><td>${fmt(x.alta)}</td><td class="muted">Plazo</td><td>${fmt(x.plazo)}${x.cierre?` · Cierre ${fmt(x.cierre)}`:''}</td></tr></table>
  ${x.detalle?`<p style="white-space:pre-wrap">${esc(x.detalle)}</p>`:''}
@@ -482,14 +488,14 @@ function rPersonal(){const t=today();const act=db.personal.slice().sort((a,b)=>(
  return`<tr class="click" onclick="openPersona(${p.id})" style="${p.baja?'opacity:.5':''}"><td><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b>${p.nombre?', '+esc(p.nombre):''}${p.baja?' <span class="pill">Baja</span>':''}</td><td class="small">${esc(p.seccion)}<div class="muted">${esc(p.funcion||'')}</div></td><td class="small">${e?esc(e.t):'<span class="muted">Sin cargar</span>'}</td><td>${na}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Todavía no cargaste personal</div>'}</div>
  <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Novedades de personal</h2><select onchange="ui.nf=this.value;render()">${opts([{v:'vigentes',l:'Vigentes, próximas y vencidas'},{v:'todas',l:'Todas'}],ui.nf)}</select><div class="spacer"></div><button class="btn primary sm" onclick="openNovForm()">＋ Novedad</button></div>
  ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}</td><td class="small">${fmt(n.desde)}</td><td class="small">${fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
-function openPersona(id){const p=id?P(id):{grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',obs:'',baja:false};
+function openPersona(id,y){y=y||pd(today()).getFullYear();const p=id?P(id):{grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',obs:'',baja:false};
  const nov=id?db.novPersonal.filter(n=>n.pid===id).sort((a,b)=>b.desde.localeCompare(a.desde)):[];const ts=id?db.tareas.filter(x=>x.respId===id&&!CERRADOS.includes(x.estado)):[];
- modal(id?esc(pname(id)):'Agregar persona',`<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
+ modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
  <label class="f">Sección<select id="p_sec">${opts(db.config.secciones,p.seccion)}</select></label>
  <label class="f">Apellido *<input id="p_ap" value="${esc(p.apellido)}"></label><label class="f">Nombre<input id="p_no" value="${esc(p.nombre)}"></label>
  <label class="f full">Función / puesto<input id="p_fu" value="${esc(p.funcion)}"></label>
  <label class="f full">Observaciones<textarea id="p_ob">${esc(p.obs||'')}</textarea></label>
- <label class="full row small"><input type="checkbox" id="p_bj" ${p.baja?'checked':''}> Ya no está a mi cargo (pase, baja). Se conserva el historial.</label></div>
+ <label class="full row small"><input type="checkbox" id="p_bj" ${p.baja?'checked':''}> Ya no está a mi cargo (pase, baja). Se conserva el historial.</label></div>${id?'</details>':''}
  ${id?`<h2 style="font-size:14px;margin-top:16px">Tareas abiertas (${ts.length})</h2>${ts.map(x=>`<div class="small"><a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a> · ${x.estado} · plazo ${fmt(x.plazo)}</div>`).join('')||'<div class="muted small">Ninguna</div>'}
  <h2 style="font-size:14px;margin-top:14px">Novedades de personal</h2>${nov.map(n=>`<div class="small"><a href="#" onclick="openNovForm(${n.id});return false">${esc(n.tipo)}</a> · ${fmt(n.desde)} al ${fmt(n.hasta)} · ${estadoNov(n).t}</div>`).join('')||'<div class="muted small">Ninguna</div>'}`:''}`,
  `${id?`<button class="btn danger" onclick="delPersona(${id})">Eliminar</button><button class="btn" onclick="closeM();openNovForm(null,{pid:${id}})">＋ Novedad</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="savePersona(${id||0})">Guardar</button>`);
@@ -542,8 +548,8 @@ function todosPresentes(f){const pr=db.presentismo[f]=db.presentismo[f]||{};let 
 /* ============ INFORMES ============ */
 function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes')[0],r.b||today()];if(R[1]<R[0])R=[R[1],R[0]]}else R=rango(r.tipo);
  const c=db.config,t=today();const sec=r.sec;
- const tareas=db.tareas.filter(x=>!sec||x.seccion===sec);
- const pers=db.personal.filter(p=>!sec||p.seccion===sec);
+ const pid=r.pid?Number(r.pid):null;const tareas=db.tareas.filter(x=>(!sec||x.seccion===sec)&&(!pid||x.respId===pid));
+ const pers=db.personal.filter(p=>(!sec||p.seccion===sec)&&(!pid||p.id===pid));
  const nuevas=tareas.filter(x=>inR(x.alta,R));
  const cump=tareas.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R)).sort((a,b)=>a.cierre.localeCompare(b.cierre));
  const pend=tareas.filter(x=>x.alta<=R[1]&&(!CERRADOS.includes(x.estado)||(x.cierre&&x.cierre>R[1])));
@@ -556,10 +562,11 @@ function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes
  const al=alertas();
  return`<div class="toolbar noprint"><select onchange="ui.rep.tipo=this.value;render()">${opts(Object.entries(lbl).map(([v,l])=>({v,l})),r.tipo)}</select>
  ${r.tipo==='pers'?`<input type="date" value="${R[0]}" onchange="ui.rep.a=this.value;render()"> al <input type="date" value="${R[1]}" onchange="ui.rep.b=this.value;render()">`:''}
- <select onchange="ui.rep.sec=this.value;render()">${opts(c.secciones,sec,'Todas las secciones')}</select><div class="spacer"></div>
+ <select onchange="ui.rep.sec=this.value;render()">${opts(c.secciones,sec,'Todas las secciones')}</select>
+ <select onchange="ui.rep.pid=this.value;render()">${personOpts(r.pid||'','Todo el personal')}</select><div class="spacer"></div>
  <button class="btn sm" onclick="exportInforme()">Exportar CSV</button>
  <button class="btn primary sm" onclick="window.print()">Imprimir / Guardar PDF</button></div>
- <div class="card rep"><div class="rep-h"><div class="muted small">${esc(c.unidad)} · ${esc(c.dependencia)}</div><h2>Informe de actividades${sec?' – '+esc(sec):''}</h2>
+ <div class="card rep"><div class="rep-h"><div class="muted small">${esc(c.unidad)} · ${esc(c.dependencia)}</div><h2>${pid?'Informe individual – '+esc(pname(pid)):'Informe de actividades'}${sec?' – '+esc(sec):''}</h2>
  <div class="small">Período: <b>${fmt(R[0])} al ${fmt(R[1])}</b> · Generado el ${fmt(t)}${c.jefe?' · '+esc(c.jefe):''}</div></div>
  <section><div class="kpis">
   <div class="kpi info"><div class="l">Tareas recibidas / ordenadas</div><div class="v">${nuevas.length}</div></div>
@@ -569,14 +576,139 @@ function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes
   <div class="kpi crit"><div class="l">Pendientes vencidas</div><div class="v">${vencPend}</div></div>
   <div class="kpi info"><div class="l">Novedades de personal</div><div class="v">${novP.length}</div></div></div></section>
  <section class="grid g2"><div><h3>Cumplidas por sección</h3>${barsH(countBy(cump,x=>x.seccion))}</div><div><h3>Tareas del período por origen</h3>${barsH(countBy(nuevas,x=>x.origen,ORIGENES))}</div>
- <div><h3>Cumplidas por responsable</h3>${barsH(countBy(cump,x=>x.respId==null?'Jefe':(P(x.respId)?((P(x.respId).grado?P(x.respId).grado+' ':'')+P(x.respId).apellido):'—')))}</div><div><h3>Evolución de tareas cumplidas</h3>${barsV(serieCumplidas(diff(R[0],R[1])>40?[pd(R[0]).getFullYear()+'-01-01',pd(R[0]).getFullYear()+'-12-31']:R,cump))}</div></section>
+ <div><h3>Cumplidas por responsable</h3>${barsH(countBy(cump,x=>pshort(x.respId)))}</div><div><h3>Evolución de tareas cumplidas</h3>${barsV(serieCumplidas(diff(R[0],R[1])>40?[pd(R[0]).getFullYear()+'-01-01',pd(R[0]).getFullYear()+'-12-31']:R,cump))}</div></section>
  <section><h3>Tareas cumplidas (${cump.length})</h3>${cump.length?`<table class="small"><thead><tr><th>Cierre</th><th>Tarea</th><th>Sección</th><th>Responsable</th><th>Origen</th><th>Plazo</th></tr></thead><tbody>${cump.map(x=>`<tr><td>${fmt(x.cierre)}</td><td>${esc(x.titulo)}</td><td>${esc(x.seccion)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.origen)}</td><td>${fmt(x.plazo)}${x.plazo?(x.cierre<=x.plazo?' ✔':' ✖'):''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
  <section><h3>Tareas pendientes al cierre del período (${pend.length})</h3>${pend.length?`<table class="small"><thead><tr><th>Tarea</th><th>Responsable</th><th>Estado</th><th>Plazo</th><th>Situación</th></tr></thead><tbody>${pend.map(x=>`<tr><td>${esc(x.titulo)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.estado)}</td><td>${fmt(x.plazo)}</td><td>${lvTag(nivelTarea(x,al))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
  <section><h3>Novedades de personal (${novP.length})</h3>${novP.length?`<table class="small"><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Referencia</th></tr></thead><tbody>${novP.map(n=>`<tr><td>${esc(pname(n.pid))}</td><td>${esc(n.tipo)}</td><td>${fmt(n.desde)}</td><td>${fmt(n.hasta)}</td><td>${esc(n.ref||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin novedades</div>'}</section>
  <section><h3>Presentismo (${diasH.length} días hábiles)</h3>${resP.length?`<table class="small"><thead><tr><th>Personal</th><th>Presente</th><th>Tarde</th><th>Ausente s/aviso</th><th>Con novedad</th><th>Sin dato</th></tr></thead><tbody>${resP.map(({p,k})=>`<tr><td>${esc(pname(p.id))}</td><td>${k.P}</td><td>${k.T}</td><td>${k.A}</td><td>${k.N}</td><td>${k.S}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
  <section><h3>Observaciones</h3><textarea placeholder="Escribí aquí observaciones para el informe (se imprimen)"></textarea></section></div>`}
 
-function exportInforme(){const R=ui._repR,sec=ui.rep.sec;exportCSV(db.tareas.filter(x=>(!sec||x.seccion===sec)&&(inR(x.alta,R)||inR(x.cierre,R))),'informe_tareas')}
+function exportInforme(){const R=ui._repR,sec=ui.rep.sec,pid=ui.rep.pid?Number(ui.rep.pid):null;exportCSV(db.tareas.filter(x=>(!sec||x.seccion===sec)&&(!pid||x.respId===pid)&&(inR(x.alta,R)||inR(x.cierre,R))),'informe_tareas')}
+/* ============ IMPORTAR DESDE EXCEL ============ */
+let IMP=null;
+const normTxt=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+const IMP_FIELDS=[
+ ['ref','N.º de pedido / ID',h=>!/fecha/.test(h)&&/(^|\W)(id|nro|n[°º]|numero|num)(\W|$)|^n\.? ?(de )?pedido|^pedido$|n[°º] ?de/.test(h)],
+ ['alta','Fecha del pedido *',h=>/fecha/.test(h)&&!/final|cierre|termin|cumpl|realiz/.test(h)],
+ ['titulo','Descripción del trabajo',h=>/descrip|trabajo|detalle|tarea|motivo|asunto|requer|novedad|falla/.test(h)],
+ ['solicitante','Quién pidió',h=>/solicit|pidio|pedido por|quien pide|dependencia|sector|unidad|origen/.test(h)],
+ ['resp','Quién realiza',h=>/realiza(?!d)|responsable|ejecut|tecnico|asignad|encargad|personal/.test(h)],
+ ['fin','Finalizada (fecha o Sí/No)',h=>/final|cierre|termin|cumplid|realizad[oa]|fecha de fin/.test(h)],
+ ['estado','Estado',h=>/estado|situacion/.test(h)],
+ ['obs','Observaciones',h=>/observ|coment|nota/.test(h)]];
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function openImport(){IMP=null;modal('Importar tareas desde Excel',`<p class="small">Elegí la planilla (.xlsx, .xls o .csv). Importá cada planilla por separado. Si después volvés a importar la misma planilla actualizada, los pedidos que ya existen (mismo N.º) se actualizan en lugar de duplicarse.</p>
+ <input type="file" id="imp_f" accept=".xlsx,.xls,.csv" onchange="impFile(this)"><div id="imp_b"></div>`,`<button class="btn" onclick="closeM()">Cerrar</button><span id="imp_go"></span>`,true)}
+async function impFile(inp){const f=inp.files[0];if(!f)return;$('imp_b').innerHTML='<p class="muted">Leyendo planilla…</p>';
+ try{await loadXLSX()}catch(e){$('imp_b').innerHTML='<p class="err">No se pudo cargar el lector de Excel. Revisá la conexión y volvé a intentar.</p>';return}
+ try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});
+  IMP={wb,name:f.name.replace(/\.[^.]+$/,''),sheet:wb.SheetNames[0],sec:db.config.secciones[0]||'',origen:'Solicitud / pedido',canal:'Otro',openAs:'A realizar',ultHoy:true,desde:'',rmap:{}};impSheet(true)}
+ catch(e){console.error(e);$('imp_b').innerHTML='<p class="err">No se pudo leer el archivo. ¿Es una planilla de Excel válida?</p>'}}
+function impSheet(auto){const ws=IMP.wb.Sheets[IMP.sheet];IMP.rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+ if(auto){let h=0;for(let i=0;i<Math.min(20,IMP.rows.length);i++){if(IMP.rows[i].filter(c=>String(c).trim()!=='').length>=3){h=i;break}}IMP.hdr=h}
+ IMP.heads=(IMP.rows[IMP.hdr]||[]).map((c,i)=>String(c).trim()||('Columna '+(i+1)));
+ const used=new Set();IMP.map={};
+ {const i=IMP.heads.findIndex(h=>{h=normTxt(h);return /pedido|orden|ticket/.test(h)&&/(^|\W)(id|nro|n[°º]|numero|num)(\W|$)|n[°º]/.test(h)&&!/fecha|por/.test(h)});if(i>=0){IMP.map.ref=String(i);used.add(i)}}
+ ['fin','ref','resp','solicitante','estado','obs','titulo','alta'].forEach(k=>{if(IMP.map[k]!==undefined)return;const fn=IMP_FIELDS.find(f=>f[0]===k)[2];const i=IMP.heads.findIndex((h,i)=>!used.has(i)&&fn(normTxt(h)));IMP.map[k]=i>=0?String(i):'';if(i>=0)used.add(i)});
+ IMP.rmap={};renderImp()}
+function toDateImp(v){if(v===''||v==null)return null;
+ if(typeof v==='number'){if(v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}return null}
+ const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return okD(+m[1],+m[2],+m[3]);
+ m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return okD(y,+m[2],+m[1])}return null}
+function okD(y,mo,d){if(y<2000||y>2100||mo<1||mo>12||d<1||d>31)return null;return y+'-'+pad(mo)+'-'+pad(d)}
+function estadoDeTexto(s){if(!s)return null;if(/cancel|anulad|desestim/.test(s))return'Cancelada';if(/suspend/.test(s))return'Suspendida';if(/tramit/.test(s))return'En trámite';if(/curso|proceso|ejecuc|iniciad/.test(s))return'En curso';if(/final|cumpl|realizad|termin|complet|hecho|cerrad|ok\b/.test(s))return'Cumplida';if(/pend|realizar|nuevo|abiert|sin iniciar/.test(s))return'A realizar';return null}
+function matchPersonas(cell){const c=' '+normTxt(cell).replace(/[^a-z0-9ñ ]/g,' ')+' ';const out=[];
+ db.personal.forEach(p=>{const ap=normTxt(p.apellido);const i=c.indexOf(' '+ap+' ');if(ap.length>=3&&i>=0)out.push([i,p.id])});return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
+function impItems(){const I=IMP,m=I.map,out=[];const g=(r,k)=>m[k]===''?'':r[+m[k]];
+ for(let i=I.hdr+1;i<I.rows.length;i++){const r=I.rows[i];if(!r||r.every(c=>String(c).trim()===''))continue;
+  const ref=String(g(r,'ref')).trim(),finV=g(r,'fin');const finD=toDateImp(finV),finS=normTxt(finV),estS=normTxt(g(r,'estado'));
+  let estado=null,cierre=null;
+  if(finD){estado='Cumplida';cierre=finD}else if(/^(si|s|x|ok|finalizad|realizad|cumplid|terminad|hecho|listo)/.test(finS))estado='Cumplida';
+  const e2=estadoDeTexto(estS);if(e2&&(!estado||e2==='Cancelada'))estado=e2;
+  if(!estado)estado=I.openAs;
+  out.push({row:i+1,ref,titulo:String(g(r,'titulo')).trim(),alta:toDateImp(g(r,'alta')),sol:String(g(r,'solicitante')).trim(),resp:String(g(r,'resp')).trim(),estado,cierre,obs:String(g(r,'obs')).trim()})}
+ return out}
+function renderImp(){const I=IMP;const items=impItems();
+ const colOpts=sel=>`<option value="">— No usar —</option>`+I.heads.map((h,i)=>`<option value="${i}" ${String(sel)===String(i)?'selected':''}>${esc(h)}</option>`).join('');
+ const names=[...new Set(items.map(x=>x.resp).filter(Boolean))].sort();
+ names.forEach(n=>{if(I.rmap[n]===undefined){const mm=matchPersonas(n);I.rmap[n]=mm.length?String(mm[0]):'0'}});
+ const valid=items.filter(x=>(x.alta||x.cierre)&&(!I.desde||(x.alta||x.cierre)>=I.desde));
+ const sinF=items.filter(x=>!(x.alta||x.cierre)).length,antes=items.length-valid.length-sinF;
+ const src=I.src||I.name;const exist=valid.filter(x=>x.ref&&db.tareas.some(t=>t.ext===src+'#'+x.ref)).length;
+ const cnt=e=>valid.filter(x=>x.estado===e).length;
+ const pOpts=sel=>`<option value="0" ${sel==='0'?'selected':''}>Sin asignar (anotar nombre en el detalle)</option><option value="yo" ${sel==='yo'?'selected':''}>Yo (Jefe)</option><option value="new" ${sel==='new'?'selected':''}>➕ Agregar a la nómina</option>`+db.personal.slice().sort((a,b)=>a.apellido.localeCompare(b.apellido)).map(p=>`<option value="${p.id}" ${sel===String(p.id)?'selected':''}>${esc(pname(p.id))}</option>`).join('');
+ $('imp_b').innerHTML=`<div class="form" style="margin-top:14px">
+ <label class="f">Hoja<select onchange="IMP.sheet=this.value;impSheet(true)">${opts(I.wb.SheetNames,I.sheet)}</select></label>
+ <label class="f">Fila donde están los títulos<input type="number" min="1" value="${I.hdr+1}" onchange="IMP.hdr=Math.max(0,this.value-1);impSheet(false)"></label>
+ <label class="f">Nombre de la planilla<input value="${esc(src)}" onchange="IMP.src=this.value;renderImp()"></label>
+ <label class="f">Sección de estas tareas<select onchange="IMP.sec=this.value">${opts(db.config.secciones,I.sec)}</select></label>
+ <label class="f">Origen<select onchange="IMP.origen=this.value">${opts(ORIGENES,I.origen)}</select></label>
+ <label class="f">Recibido por<select onchange="IMP.canal=this.value">${opts(CANALES,I.canal)}</select></label></div>
+ <h2 style="font-size:14px;margin-top:16px">¿Qué columna es cada dato?</h2><p class="small muted" style="margin-top:-6px">Se completó solo según los títulos. Corregí lo que no corresponda.</p>
+ <div class="form">${IMP_FIELDS.map(([k,l])=>`<label class="f">${l}<select onchange="IMP.map['${k}']=this.value;renderImp()">${colOpts(I.map[k])}</select></label>`).join('')}</div>
+ <h2 style="font-size:14px;margin-top:16px">Opciones</h2><div class="form">
+ <label class="f">Pedidos sin finalizar se cargan como<select onchange="IMP.openAs=this.value;renderImp()">${opts(ESTADOS.filter(e=>!CERRADOS.includes(e)),I.openAs)}</select></label>
+ <label class="f">Importar solo pedidos desde (opcional)<input type="date" value="${I.desde}" onchange="IMP.desde=this.value;renderImp()"></label>
+ <label class="full row small"><input type="checkbox" ${I.ultHoy?'checked':''} onchange="IMP.ultHoy=this.checked"> Para los pedidos sin finalizar, tomar hoy como última novedad (evita una avalancha de alertas "sin novedad"; igual quedan listados para revisar)</label></div>
+ ${names.length?`<h2 style="font-size:14px;margin-top:16px">Personal de la columna "Quién realiza" (${names.length})</h2><p class="small muted" style="margin-top:-6px">Revisá que cada nombre corresponda a la persona correcta. Lo que no se reconoce queda como "Sin asignar".</p>
+ <div class="tw" style="max-height:300px"><table class="small"><thead><tr><th>En la planilla</th><th>Corresponde a</th></tr></thead><tbody>${names.map(n=>`<tr><td>${esc(n)}</td><td><select onchange="IMP.rmap[${esc(JSON.stringify(n))}]=this.value">${pOpts(I.rmap[n])}</select></td></tr>`).join('')}</tbody></table></div>`:''}
+ <h2 style="font-size:14px;margin-top:16px">Vista previa</h2>
+ <div class="kpis"><div class="kpi info"><div class="l">A importar</div><div class="v">${valid.length}</div><div class="s">${exist?exist+' ya existen y se actualizan':'todas nuevas'}</div></div>
+ <div class="kpi good"><div class="l">Cumplidas</div><div class="v">${cnt('Cumplida')}</div><div class="s">${valid.filter(x=>x.estado==='Cumplida'&&!x.cierre).length} sin fecha de fin → se usa la del pedido</div></div>
+ <div class="kpi warn"><div class="l">Sin finalizar</div><div class="v">${valid.length-cnt('Cumplida')-cnt('Cancelada')}</div></div>
+ <div class="kpi crit"><div class="l">Se omiten</div><div class="v">${sinF+antes}</div><div class="s">${sinF} sin fecha válida${antes?' · '+antes+' anteriores al filtro':''}</div></div></div>
+ ${I.map.alta===''?'<p class="err">Falta indicar la columna "Fecha del pedido".</p>':''}
+ <div class="tw" style="max-height:260px"><table class="small"><thead><tr><th>Fila</th><th>N.º</th><th>Fecha</th><th>Trabajo</th><th>Pidió</th><th>Realiza</th><th>Estado</th><th>Cierre</th></tr></thead><tbody>
+ ${items.slice(0,15).map(x=>`<tr style="${(x.alta||x.cierre)?'':'opacity:.45'}"><td>${x.row}</td><td>${esc(x.ref)}</td><td>${fmt(x.alta)}</td><td>${esc(x.titulo.slice(0,60))}</td><td>${esc(x.sol)}</td><td>${esc(x.resp?rlabel(x.resp):'')}</td><td>${esc(x.estado)}</td><td>${fmt(x.cierre)}</td></tr>`).join('')}
+ </tbody></table></div>${items.length>15?`<div class="muted small">… y ${items.length-15} filas más</div>`:''}`;
+ $('imp_go').innerHTML=I.map.alta!==''&&valid.length?`<button class="btn primary" onclick="doImport()">Importar ${valid.length} tareas</button>`:''}
+function rlabel(n){const v=IMP.rmap[n];if(v==='0')return n+' (sin asignar)';if(v==='new')return n+' (nuevo)';if(v==='yo')return 'Yo (Jefe)';return pshort(+v)}
+function doImport(){const I=IMP;const src=(I.src||I.name).trim()||'Planilla';const t=today();const lote=Date.now();let n=0,u=0;
+ const rm={};let np=0;
+ Object.entries(I.rmap).forEach(([name,v])=>{if(v==='new'){const ex=db.personal.find(p=>normTxt(p.apellido)===normTxt(name));if(ex)rm[name]=ex.id;else{const p={id:nid(),grado:'',apellido:name,nombre:'',seccion:I.sec,funcion:'',obs:'Agregado al importar '+src+'. Completar grado y nombre.',baja:false};db.personal.push(p);rm[name]=p.id;np++}}else if(v==='yo')rm[name]=null;else rm[name]=+v});
+ impItems().forEach(it=>{const alta=it.alta||it.cierre;if(!alta||(I.desde&&alta<I.desde))return;
+  const cerr=CERRADOS.includes(it.estado);const cierre=cerr?(it.cierre&&it.cierre>=alta?it.cierre:(it.cierre||alta)):null;
+  let respId=it.resp?(rm[it.resp]!==undefined?rm[it.resp]:0):0;const extra=[];
+  if(it.resp&&respId===0)extra.push('Realizó: '+it.resp);
+  if(it.resp&&respId){const otros=matchPersonas(it.resp).filter(id=>id!==respId);if(otros.length)extra.push('También participó: '+otros.map(pshort).join(', '))}
+  const titulo=it.titulo||('Pedido '+(it.ref?'N.º '+it.ref:'(fila '+it.row+')'));
+  const detalle=[it.obs,...extra].filter(Boolean).join('\n');
+  const ext=it.ref?src+'#'+it.ref:null;const ult=cerr?cierre:(I.ultHoy?t:alta);
+  let x=ext&&db.tareas.find(z=>z.ext===ext);
+  if(x){const prev=x.estado;Object.assign(x,{titulo,respId,solicitante:it.sol,alta,estado:it.estado,cierre,detalle:detalle||x.detalle});if(prev!==it.estado){x.hist.push({f:cerr?cierre:t,t:'Actualizado desde la planilla '+src,e:it.estado});x.ultNov=ult}u++}
+  else{x={id:nid(),ext,lote,titulo,detalle,seccion:I.sec,respId,origen:I.origen,canal:I.canal,ref:it.ref?'Pedido N.º '+it.ref:'',solicitante:it.sol,prioridad:'Normal',estado:it.estado,alta,plazo:null,ultNov:ult,cierre,
+   hist:[{f:alta,t:'Importado de la planilla '+src+(it.sol?' · Pidió: '+it.sol:''),e:cerr?'A realizar':it.estado}]};
+   if(cerr)x.hist.push({f:cierre,t:it.estado==='Cumplida'?'Finalizado':'Cancelado',e:it.estado});db.tareas.push(x);n++}});
+ db.config.lotes=(db.config.lotes||[]).concat([{id:lote,src,fecha:t,n,u,np}]);
+ save();closeM();render();toast(`Importación lista: ${n} nuevas, ${u} actualizadas${np?', '+np+' personas agregadas':''}`)}
+function deshacerLote(id){const l=(db.config.lotes||[]).find(x=>x.id===id);if(!l)return;
+ if(!confirm(`¿Eliminar las ${l.n} tareas creadas al importar "${l.src}" el ${fmt(l.fecha)}? (Las personas agregadas y las tareas que ya existían no se tocan.)`))return;
+ db.tareas=db.tareas.filter(x=>x.lote!==id);db.config.lotes=db.config.lotes.filter(x=>x.id!==id);save();render();toast('Importación eliminada')}
+
+/* ============ FICHA ANUAL POR PERSONA ============ */
+function fichaHTML(pid,y){const R=[y+'-01-01',y+'-12-31'],t=today();const ts=db.tareas.filter(x=>x.respId===pid);
+ const cum=ts.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R));const rec=ts.filter(x=>inR(x.alta,R));
+ const conPl=cum.filter(x=>x.plazo),enPl=conPl.filter(x=>x.cierre<=x.plazo).length;
+ const ab=ts.filter(x=>!CERRADOS.includes(x.estado));const venc=ab.filter(x=>x.plazo&&x.plazo<t).length;
+ const meses=MESES.map((mn,m)=>({k:mn+' '+y,s:mn,v:cum.filter(x=>x.cierre.slice(5,7)===pad(m+1)).length}));
+ const fin=R[1]<t?R[1]:t;const dias=R[0]<=fin?eachDay(R[0],fin).filter(d=>!isWE(d)):[];
+ const k={P:0,T:0,A:0};const nov={};dias.forEach(d=>{const e=estadoPersona(pid,d);if(!e)return;if(e.auto)nov[e.t]=(nov[e.t]||0)+1;else k[e.c]++});
+ const tdur=ts.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R)).map(x=>diff(x.alta,x.cierre));const prom=tdur.length?Math.round(tdur.reduce((a,b)=>a+b,0)/tdur.length):null;
+ return`<div class="row" style="margin-bottom:10px"><b>Resumen anual</b><button class="btn sm" onclick="openPersona(${pid},${y-1})">‹</button><b>${y}</b><button class="btn sm" onclick="openPersona(${pid},${y+1})">›</button><div class="spacer"></div>
+ <button class="btn sm" onclick="closeM();ui.f={q:'',estado:'todas',sec:'',resp:'${pid}',origen:'',preset:''};go('tareas')">Ver todas sus tareas</button>
+ <button class="btn sm" onclick="closeM();ui.rep={tipo:'pers',a:'${R[0]}',b:'${R[1]}',sec:'',pid:'${pid}'};go('informes')">Informe imprimible</button></div>
+ <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+ <div class="kpi good"><div class="l">Tareas cumplidas</div><div class="v">${cum.length}</div><div class="s">${rec.length} asignadas en el año</div></div>
+ <div class="kpi good"><div class="l">En plazo</div><div class="v">${conPl.length?Math.round(enPl/conPl.length*100)+'%':'—'}</div><div class="s">${enPl} de ${conPl.length} con plazo</div></div>
+ <div class="kpi info"><div class="l">Demora promedio</div><div class="v">${prom===null?'—':prom}</div><div class="s">días del pedido al cierre</div></div>
+ <div class="kpi ${venc?'crit':'warn'}"><div class="l">Abiertas hoy</div><div class="v">${ab.length}</div><div class="s">${venc} vencidas</div></div></div>
+ <div class="grid g2"><div><div class="small muted" style="margin-bottom:4px">Tareas cumplidas por mes</div>${barsV(meses)}</div>
+ <div><div class="small muted" style="margin-bottom:6px">Presentismo (${dias.length} días hábiles)</div>
+ <table class="small"><tr><td>Presente</td><td>${k.P}</td></tr><tr><td>Llegó tarde</td><td>${k.T}</td></tr><tr><td>Ausente sin aviso</td><td>${k.A}</td></tr>
+ ${Object.entries(nov).map(([tt,v])=>`<tr><td>${esc(tt)}</td><td>${v} días</td></tr>`).join('')}<tr><td class="muted">Sin dato cargado</td><td class="muted">${dias.length-k.P-k.T-k.A-Object.values(nov).reduce((a,b)=>a+b,0)}</td></tr></table></div></div>
+ ${cum.length?`<div class="small muted" style="margin:12px 0 4px">Últimas cumplidas</div>${cum.slice().sort((a,b)=>b.cierre.localeCompare(a.cierre)).slice(0,8).map(x=>`<div class="small">${fmt(x.cierre)} · <a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a></div>`).join('')}`:''}
+ <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">`}
+
 /* ============ CONFIGURACIÓN / RESPALDO ============ */
 function rConfig(){const c=db.config;setTimeout(loadSnaps,0);return`<div class="grid g2"><div class="card"><h2>Datos generales y umbrales de alerta</h2><div class="form">
  <label class="f">Unidad<input id="c_u" value="${esc(c.unidad)}"></label><label class="f">Dependencia<input id="c_d" value="${esc(c.dependencia)}"></label>
@@ -585,7 +717,11 @@ function rConfig(){const c=db.config;setTimeout(loadSnaps,0);return`<div class="
  <label class="f">Alerta "por vencer" con … días de anticipación<input type="number" min="0" id="c_av" value="${c.diasAviso}"></label>
  <label class="f">Revisar suspendidas a los … días<input type="number" min="1" id="c_su" value="${c.diasSuspMax}"></label>
  <label class="f full">Secciones (una por línea)<textarea id="c_s">${esc(c.secciones.join('\n'))}</textarea></label></div>
- <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn primary" onclick="saveConfig()">Guardar configuración</button></div></div>
+ <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn primary" onclick="saveConfig()">Guardar configuración</button></div>
+ <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+ <h2>Importar tareas desde Excel</h2><p class="small">Para cargar de una vez los pedidos de trabajo del año desde tus planillas.</p>
+ <button class="btn primary" onclick="openImport()">Importar planilla…</button>
+ ${(c.lotes||[]).length?`<div class="small" style="margin-top:12px"><b>Importaciones realizadas</b>${c.lotes.slice().reverse().map(l=>`<div class="row" style="margin-top:6px">${fmt(l.fecha)} · ${esc(l.src)} · ${l.n} nuevas, ${l.u} actualizadas <button class="btn sm danger" onclick="deshacerLote(${l.id})">Deshacer</button></div>`).join('')}</div>`:''}</div>
  <div class="card"><h2>Cuenta</h2><p class="small">Sesión iniciada como <b>${esc(user&&user.email||'—')}</b>${user&&user.offline?' (sin conexión)':''}</p>
  <div class="row"><button class="btn" onclick="logout()">Cerrar sesión</button></div>
  <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
@@ -611,9 +747,9 @@ function dl(blob,name){const a=document.createElement('a');a.href=URL.createObje
 function exportJSON(){db.config.ultimoRespaldo=new Date().toISOString().slice(0,10)+'T'+new Date().toTimeString().slice(0,5);save();dl(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}),`respaldo_novedades_${today()}.json`);render();toast('Respaldo exportado')}
 function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tareas)||!Array.isArray(d.personal))throw 0;
  if(!confirm(`Restaurar respaldo con ${d.personal.length} personas y ${d.tareas.length} tareas? Reemplaza los datos actuales.`))return;const b=defDB();db=Object.assign(b,d,{config:Object.assign(b.config,d.config||{})});save();render();toast('Respaldo restaurado')}catch(e){toast('El archivo no es un respaldo válido')}finally{inp.value=''}};r.readAsText(f)}
-function exportCSV(list,name){const h=['ID','Título','Detalle','Sección','Responsable','Origen','Canal','Referencia','Prioridad','Estado','Alta','Plazo','Última novedad','Cierre','Último reporte'];
+function exportCSV(list,name){const h=['ID','Título','Detalle','Sección','Responsable','Origen','Canal','Referencia','Solicitante','Prioridad','Estado','Alta','Plazo','Última novedad','Cierre','Último reporte'];
  const q=s=>'"'+String(s??'').replace(/"/g,'""').replace(/\n/g,' ')+'"';
- const rows=list.map(x=>[x.id,x.titulo,x.detalle,x.seccion,pname(x.respId),x.origen,x.canal,x.ref,x.prioridad,x.estado,fmt(x.alta),fmt(x.plazo),fmt(x.ultNov),fmt(x.cierre),(x.hist[x.hist.length-1]||{}).t].map(q).join(';'));
+ const rows=list.map(x=>[x.id,x.titulo,x.detalle,x.seccion,pname(x.respId),x.origen,x.canal,x.ref,x.solicitante||'',x.prioridad,x.estado,fmt(x.alta),fmt(x.plazo),fmt(x.ultNov),fmt(x.cierre),(x.hist[x.hist.length-1]||{}).t].map(q).join(';'));
  dl(new Blob(['﻿'+h.join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),`${name}_${today()}.csv`)}
 function borrarTodo(){if(!confirm('¿Borrar TODOS los datos? Exportá un respaldo antes si lo necesitás.'))return;if(!confirm('Confirmá nuevamente: se borra todo.'))return;db=defDB();save();ui.view='tablero';render()}
 
