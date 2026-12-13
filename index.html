@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de Novedades – Jefatura</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b3a5c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#f3f4f6;--surface:#fff;--surface-2:#f7f8fa;--text:#191919;--text-2:#666;--border:#e2e4e8;--accent:#257de0;--accent-soft:#e8f1fc;--series-1:#257de0;--violet:#6a4ce2;
+--crit:#dc3c3d;--serious:#f18a59;--warn:#fbb315;--good:#0aac23;--info:#257de0;--crit-soft:#fdecec;--warn-soft:#fff6df;--serious-soft:#fdeee6;--good-soft:#e6f6e9;--info-soft:#e8f1fc}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f0f0f;--surface:#191919;--surface-2:#212121;--text:#efefef;--text-2:#9c9c9c;--border:#2f2f2f;--accent:#338ced;--accent-soft:#16263a;--series-1:#338ced;--violet:#9887ef;--info:#338ced;
+--crit-soft:#3a1b1b;--warn-soft:#3a3016;--serious-soft:#3a2418;--good-soft:#16301b;--info-soft:#16263a}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border)}
+header{padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;letter-spacing:.2px}
+header .sub{color:var(--text-2);font-size:12px}
+.spacer{flex:1}
+nav{display:flex;gap:2px;padding:0 14px;overflow-x:auto}
+nav button{background:none;border:none;border-bottom:2px solid transparent;padding:10px 14px;font:inherit;color:var(--text-2);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+nav .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--crit);color:#fff;font-size:11px;margin-left:6px;text-align:center}
+main{padding:18px 20px;max-width:1500px;margin:0 auto}
+.btn{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:7px 12px;border-radius:8px;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--crit);border-color:var(--crit)}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn.ghost{border-color:transparent;background:none}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.card h2{font-size:14px;margin:0 0 10px;font-weight:650}
+.card h2 small{font-weight:400;color:var(--text-2);margin-left:6px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:2fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:1000px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;border-left:4px solid var(--border)}
+.kpi:hover{background:var(--surface-2)}
+.kpi .l{font-size:12px;color:var(--text-2)}
+.kpi .v{font-size:28px;font-weight:650;line-height:1.2}
+.kpi .s{font-size:12px;color:var(--text-2)}
+.kpi.crit{border-left-color:var(--crit)}.kpi.serious{border-left-color:var(--serious)}.kpi.warn{border-left-color:var(--warn)}.kpi.good{border-left-color:var(--good)}.kpi.info{border-left-color:var(--info)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:6px 9px}
+textarea{width:100%;min-height:64px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-2)}
+label.f input,label.f select,label.f textarea{font-size:14px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.form .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;color:var(--text-2);font-weight:600;background:var(--surface-2);position:sticky;top:0}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--surface-2)}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px}
+.muted{color:var(--text-2)}.small{font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid var(--border);white-space:nowrap}
+.e-A-realizar{background:var(--surface-2)}
+.e-En-curso{border-color:var(--accent);color:var(--accent)}
+.e-En-trámite{border-color:var(--violet);color:var(--violet)}
+.e-Suspendida{border-style:dashed;color:var(--text-2)}
+.e-Cumplida{background:var(--good-soft);border-color:transparent}
+.e-Cancelada{text-decoration:line-through;color:var(--text-2)}
+.lv{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.d-crit{background:var(--crit)}.d-serious{background:var(--serious)}.d-warn{background:var(--warn)}.d-good{background:var(--good)}.d-info{background:var(--info)}.d-none{background:var(--border)}
+.alist{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.al{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;cursor:pointer;border-left:4px solid}
+.al:hover{filter:brightness(.97)}
+.al.crit{background:var(--crit-soft);border-color:var(--crit)}.al.serious{background:var(--serious-soft);border-color:var(--serious)}.al.warn{background:var(--warn-soft);border-color:var(--warn)}.al.info{background:var(--info-soft);border-color:var(--info)}
+.al .ic{font-weight:700;width:68px;flex:none;font-size:12px}
+.al .tx b{display:block;font-weight:600}
+.al .tx span{font-size:12.5px;color:var(--text-2)}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar-row{display:grid;grid-template-columns:150px 1fr 34px;gap:8px;align-items:center;font-size:12.5px}
+.bar-row .bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .bt{height:14px;display:flex;align-items:center}
+.bar-row .bf{display:block;height:12px;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}
+.bar-row .bv{text-align:right;font-variant-numeric:tabular-nums}
+.bar-row:hover .bf{filter:brightness(1.15)}
+.cols{display:flex;align-items:flex-end;gap:2px;height:175px;border-bottom:1px solid var(--border);padding-top:4px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+.col .cb{width:70%;max-width:30px;background:var(--series-1);border-radius:4px 4px 0 0;min-height:1px}
+.col:hover .cb{filter:brightness(1.15)}
+.col .cv{font-size:11px;color:var(--text-2);margin-bottom:2px}
+.cls{display:flex;gap:2px}.cls span{flex:1;text-align:center;font-size:10.5px;color:var(--text-2);overflow:hidden;white-space:nowrap}
+.empty{padding:22px;text-align:center;color:var(--text-2)}
+.plist{display:flex;flex-direction:column;gap:10px}
+.pg h4{margin:0 0 4px;font-size:12px;color:var(--text-2);font-weight:600;display:flex;align-items:center;gap:6px}
+.pg div{font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:40px 12px;overflow:auto}
+.modal.on{display:flex}
+.mbox{background:var(--surface);border-radius:12px;width:640px;max-width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.mbox.wide{width:900px}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+.mh h3{margin:0;font-size:16px}
+.mb{padding:16px 18px}
+.mf{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.hist{border-left:2px solid var(--border);margin:6px 0 0 6px;padding-left:14px;display:flex;flex-direction:column;gap:10px}
+.hist div{position:relative;font-size:13px}
+.hist div::before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;z-index:60;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+.pres-btn{min-width:34px;padding:4px 0}
+.pres-btn.on.P{background:var(--good);color:#fff;border-color:var(--good)}
+.pres-btn.on.T{background:var(--warn);color:#191919;border-color:var(--warn)}
+.pres-btn.on.A{background:var(--crit);color:#fff;border-color:var(--crit)}
+.mx td,.mx th{padding:3px 2px;text-align:center;font-size:11.5px;min-width:24px}
+.mx td:first-child,.mx th:first-child{text-align:left;min-width:150px;padding-left:6px;white-space:nowrap}
+.mx .we{background:var(--surface-2)}
+.c-P{color:var(--good);font-weight:600}.c-T{background:var(--warn-soft);font-weight:600}.c-A{background:var(--crit-soft);color:var(--crit);font-weight:700}
+.c-nov{background:var(--info-soft);color:var(--info);font-weight:600}
+.rep-h{border-bottom:2px solid var(--text);padding-bottom:8px;margin-bottom:14px}
+.rep-h h2{margin:0;font-size:18px}
+.rep section{margin-bottom:18px;break-inside:avoid}
+.rep h3{font-size:14px;margin:0 0 8px;border-bottom:1px solid var(--border);padding-bottom:4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--text-2);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.welcome{max-width:640px;margin:40px auto;text-align:center}
+.welcome h2{font-size:20px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);padding:4px 10px;border:1px solid var(--border);border-radius:14px;cursor:pointer;white-space:nowrap}
+.g-pres{grid-template-columns:minmax(380px,1fr) 2fr}
+.prow{display:grid;grid-template-columns:2fr 150px 2fr;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.prow input{width:100%}
+.login{max-width:380px;margin:12vh auto;padding:28px}
+.login h2{margin:0 0 4px;font-size:20px}
+.login label.f{margin-top:12px}
+.login .btn{width:100%;margin-top:18px;padding:10px}
+.err{color:var(--crit);font-size:13px;margin-top:10px;min-height:18px}
+@media(max-width:1000px){.g-pres{grid-template-columns:1fr}}
+@media(max-width:700px){
+ header{padding:8px 10px;gap:8px}
+ header h1{font-size:15px}
+ header .btn{padding:6px 9px;font-size:13px}
+ .hm{display:none!important}
+ main{padding:10px}
+ nav{padding:0 4px}nav button{padding:9px 10px}
+ .form{grid-template-columns:1fr}
+ .modal{padding:0}
+ .mbox,.mbox.wide{border-radius:0;min-height:100%;width:100%}
+ .kpi .v{font-size:24px}
+ .bar-row{grid-template-columns:110px 1fr 30px}
+ .al .ic{width:auto}
+ .al{flex-direction:column;gap:2px}
+ .prow{grid-template-columns:1fr}
+ input,select,textarea{font-size:16px}
+}
+@media print{
+ .topbar,.noprint,.modal,.toast{display:none!important}
+ body{background:#fff;color:#000;font-size:12px}
+ main{padding:0;max-width:none}
+ .card{border:none;padding:0}
+ .tw{max-height:none;overflow:visible;border:none}
+ th{position:static}
+ .bar-row .bf,.col .cb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .kpi{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+ <header>
+  <div><h1 id="hTitle">Panel de Novedades</h1><div class="sub" id="hSub"></div></div>
+  <div class="spacer"></div>
+  <span class="sync" id="sync" onclick="syncNow()" title="Estado de sincronización con la nube"></span>
+  <span id="hBtns" class="row">
+  <button class="btn primary" onclick="openParte()" title="Un subalterno te pasa novedades de sus tareas">＋ <span class="hm">Recibir </span>parte</button>
+  <button class="btn" onclick="openTareaForm()">＋ Tarea<span class="hm"> / orden</span></button>
+  <button class="btn" onclick="openNovForm()">＋ <span class="hm">Novedad de </span>personal</button></span>
+  <button class="btn ghost" onclick="toggleTheme()" title="Modo claro / oscuro">◐</button>
+ </header>
+ <nav id="nav"></nav>
+</div>
+<main id="main"></main>
+<div class="modal" id="modal"></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileImp" accept=".json,application/json" style="display:none" onchange="importJSON(this)">
+
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script>
+/* ============ CONSTANTES ============ */
+const LS='panelNovedades_v1';
+const ESTADOS=['A realizar','En curso','En trámite','Suspendida','Cumplida','Cancelada'];
+const CERRADOS=['Cumplida','Cancelada'];
+const ORIGENES=['Orden propia','Orden superior','Solicitud / pedido','Novedad de subalterno'];
+const CANALES=['Verbal','Correo','WhatsApp','GDE','Teléfono','Otro'];
+const PRIORIDADES=['Baja','Normal','Alta','Urgente'];
+const TIPOS_NOV=[{t:'Licencia anual',c:'L'},{t:'Licencia especial',c:'LE'},{t:'Parte de enfermo',c:'E'},{t:'Comisión',c:'C'},{t:'Franco / compensatorio',c:'F'},{t:'Curso',c:'CU'},{t:'Otro',c:'O'}];
+const PRES={P:'Presente',T:'Llegó tarde',A:'Ausente sin aviso'};
+const GRADOS=['Soldado Voluntario','Cabo','Cabo Principal','Suboficial Auxiliar','Suboficial Ayudante','Suboficial Principal','Suboficial Mayor','Alférez','Teniente','Primer Teniente','Capitán','Personal Civil'];
+const LVL={crit:{n:'CRÍTICO',o:0},serious:{n:'URGENTE',o:1},warn:{n:'ATENCIÓN',o:2},info:{n:'INFO',o:3}};
+const VIEWS=[['tablero','Tablero'],['tareas','Tareas y novedades'],['personal','Personal'],['presentismo','Presentismo'],['informes','Informes'],['config','Configuración']];
+
+/* ============ DATOS ============ */
+function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],ultimoRespaldo:null},personal:[],tareas:[],novPersonal:[],presentismo:{},seq:1}}
+function normalize(d){const b=defDB();d=d||{};return Object.assign(b,d,{config:Object.assign(b.config,d.config||{})})}
+let db=defDB();
+/* ---- Sincronización con Supabase ---- */
+let sb=null,user=null,remoteVer=0,dirty=false,editSeq=0,pushing=false,pushT=null,lastSnap=0,syncSt='';
+const cacheKey=()=>LS+'_'+(user?user.id:'x');
+function cache(){try{localStorage.setItem(cacheKey(),JSON.stringify({db,ver:remoteVer,dirty}))}catch(e){}}
+function save(){editSeq++;dirty=true;cache();setSync('pend');clearTimeout(pushT);pushT=setTimeout(push,700)}
+function setSync(st){syncSt=st;const m={ok:['good','Sincronizado'],pend:['warn','Guardando…'],sync:['info','Sincronizando…'],off:['crit','Sin conexión · cambios guardados en este equipo'],err:['crit','Sin sincronizar · reintentando']}[st]||['none',''];
+ const e=$('sync');if(e)e.innerHTML=`<span class="dot d-${m[0]}"></span><span class="${st==='ok'?'hm':''}">${m[1]}</span>`}
+async function pull(){if(!user||user.offline){setSync(dirty?'off':'off');return}
+ setSync('sync');const {data,error}=await sb.from('panel_datos').select('datos,version').eq('user_id',user.id).maybeSingle();
+ if(error){setSync(navigator.onLine?'err':'off');console.warn(error);return}
+ if(!data){const {error:e2}=await sb.from('panel_datos').insert({user_id:user.id,datos:db,version:1});if(e2){setSync('err');console.warn(e2);return}remoteVer=1;dirty=false;cache();setSync('ok');return}
+ if(data.version>remoteVer){if(dirty){conflict(data);return}db=normalize(data.datos);remoteVer=data.version;cache();if(!$('modal').classList.contains('on'))render()}
+ else if(dirty){await push();return}
+ setSync(dirty?'pend':'ok')}
+async function push(){if(!user||user.offline){setSync('off');return}if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800);return}
+ pushing=true;setSync('sync');const seq=editSeq,nv=remoteVer+1;
+ const {data,error}=await sb.from('panel_datos').update({datos:db,version:nv,actualizado:new Date().toISOString()}).eq('user_id',user.id).eq('version',remoteVer).select('version');
+ pushing=false;
+ if(error){setSync(navigator.onLine?'err':'off');console.warn(error);clearTimeout(pushT);pushT=setTimeout(push,30000);return}
+ if(!data||!data.length){const r=await sb.from('panel_datos').select('datos,version').eq('user_id',user.id).maybeSingle();if(r.data)conflict(r.data);else{remoteVer=0;pull()}return}
+ remoteVer=nv;dirty=editSeq!==seq;cache();setSync(dirty?'pend':'ok');if(dirty){clearTimeout(pushT);pushT=setTimeout(push,700)}
+ snapshot()}
+async function snapshot(force){if(!user||user.offline)return;if(!force&&Date.now()-lastSnap<10*60*1000)return;lastSnap=Date.now();
+ await sb.from('panel_respaldos').upsert({user_id:user.id,fecha:today(),datos:db},{onConflict:'user_id,fecha'})}
+let _remoteConf=null;
+function conflict(remote){_remoteConf=remote;setSync('err');
+ modal('Cambios en otro dispositivo',`<p>Los datos de la nube se modificaron desde otro dispositivo mientras este equipo tenía cambios sin subir.</p>
+ <p class="small muted">Elegí con cuál versión quedarte. Si tenés dudas, descargá primero una copia de este equipo.</p>`,
+ `<button class="btn" onclick="dl(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}),'copia_este_equipo_'+today()+'.json')">Descargar copia de este equipo</button>
+ <button class="btn" onclick="resolveConf('nube')">Usar los de la nube</button><button class="btn primary" onclick="resolveConf('local')">Mantener los de este equipo</button>`)}
+function resolveConf(w){const r=_remoteConf;closeM();if(!r)return;remoteVer=r.version;
+ if(w==='nube'){db=normalize(r.datos);dirty=false;cache();render();setSync('ok');toast('Se cargaron los datos de la nube')}else{dirty=true;push()}}
+function syncNow(){if(user&&user.offline){toast('Sin conexión: los cambios se suben al volver internet');return}if(dirty)push();else pull()}
+const nid=()=>db.seq++;
+const ui={view:'tablero',per:'semana',f:{q:'',estado:'abiertas',sec:'',resp:'',origen:'',preset:''},pf:null,nf:'vigentes',rep:{tipo:'mes',a:'',b:'',sec:''},parteFor:null};
+
+/* ============ FECHAS ============ */
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ds(new Date());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const fmt=s=>s?s.slice(0,10).split('-').reverse().join('/'):'—';
+const isWE=s=>{const w=pd(s).getDay();return w===0||w===6};
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function rango(tipo,ref){ref=ref||today();const d=pd(ref);
+ if(tipo==='hoy')return[ref,ref];
+ if(tipo==='semana'){const w=(d.getDay()+6)%7;const a=addD(ref,-w);return[a,addD(a,6)]}
+ if(tipo==='mes')return[ds(new Date(d.getFullYear(),d.getMonth(),1)),ds(new Date(d.getFullYear(),d.getMonth()+1,0))];
+ if(tipo==='mesant')return[ds(new Date(d.getFullYear(),d.getMonth()-1,1)),ds(new Date(d.getFullYear(),d.getMonth(),0))];
+ return[d.getFullYear()+'-01-01',d.getFullYear()+'-12-31']}
+const inR=(s,R)=>!!s&&s>=R[0]&&s<=R[1];
+function eachDay(a,b){const out=[];for(let s=a;s<=b;s=addD(s,1))out.push(s);return out}
+
+/* ============ UTILIDADES ============ */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const val=id=>{const e=$(id);return e?e.value.trim():''};
+const P=id=>db.personal.find(p=>p.id==id);
+const T=id=>db.tareas.find(t=>t.id==id);
+const pname=id=>{if(id===null||id===undefined||id==='')return 'Yo (Jefe)';const p=P(id);return p?((p.grado?p.grado+' ':'')+p.apellido+(p.nombre?', '+p.nombre:'')):'—'};
+const opts=(arr,sel,blank)=>(blank!==undefined?`<option value="">${esc(blank)}</option>`:'')+arr.map(o=>{const v=typeof o==='object'?o.v:o,l=typeof o==='object'?o.l:o;return`<option value="${esc(v)}"${String(v)===String(sel??'')?' selected':''}>${esc(l)}</option>`}).join('');
+const personOpts=(sel,blank='Yo (Jefe)')=>opts(db.personal.filter(p=>!p.baja||p.id==sel).sort((a,b)=>a.apellido.localeCompare(b.apellido)).map(p=>({v:p.id,l:pname(p.id)})),sel,blank);
+const codeTipo=t=>(TIPOS_NOV.find(x=>x.t===t)||{c:'O'}).c;
+const estPill=e=>`<span class="pill e-${e.replace(/ /g,'-')}">${esc(e)}</span>`;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+function setCierre(x,f){if(CERRADOS.includes(x.estado)){if(!x.cierre)x.cierre=f}else x.cierre=null}
+const plural=(n,s,p)=>n+' '+(n===1?s:(p||s+'s'));
+
+/* ============ PERSONAL: ESTADO DEL DÍA ============ */
+function novActiva(pid,f){return db.novPersonal.find(n=>n.pid==pid&&n.desde<=f&&((!n.hasta)||n.hasta>=f||(n.tipo==='Parte de enfermo'&&!n.alta&&f<=today())))}
+function estadoPersona(pid,f){const n=novActiva(pid,f);if(n)return{c:codeTipo(n.tipo),t:n.tipo,auto:true,n};const r=(db.presentismo[f]||{})[pid];if(r)return{c:r,t:PRES[r],auto:false};return null}
+
+/* ============ ALERTAS ============ */
+function alertas(){const t=today(),c=db.config,out=[];
+ db.tareas.filter(x=>!CERRADOS.includes(x.estado)).forEach(x=>{
+  if(x.plazo){const d=diff(t,x.plazo);
+   if(d<0)out.push({l:'crit',k:'venc',msg:`Plazo vencido hace ${plural(-d,'día')}`,tid:x.id});
+   else if(d<=c.diasAviso)out.push({l:'serious',k:'porv',msg:d===0?'Vence HOY':d===1?'Vence mañana':`Vence en ${d} días`,tid:x.id})}
+  const sn=diff(x.ultNov||x.alta,t);
+  if(x.estado==='Suspendida'){if(sn>=c.diasSuspMax)out.push({l:'warn',k:'susp',msg:`Suspendida hace ${sn} días: revisar`,tid:x.id})}
+  else if(sn>=c.diasSinNovedad)out.push({l:'warn',k:'sinnov',msg:`Sin novedad hace ${sn} días`,tid:x.id});
+  if(x.prioridad==='Urgente'&&x.estado==='A realizar')out.push({l:'serious',k:'urg',msg:'Urgente sin iniciar',tid:x.id});
+ });
+ db.novPersonal.forEach(n=>{const p=P(n.pid);if(!p||p.baja)return;
+  if(n.tipo==='Parte de enfermo'&&!n.alta&&n.hasta&&n.hasta<t)out.push({l:'crit',k:'pe',msg:`Parte de enfermo vencido el ${fmt(n.hasta)} sin alta registrada`,pid:n.pid,nid:n.id});
+  else if(n.hasta&&n.desde<=t&&(n.hasta===t||n.hasta===addD(t,1)))out.push({l:'info',k:'fin',msg:`${n.tipo} finaliza ${n.hasta===t?'hoy':'mañana'}`,pid:n.pid,nid:n.id});
+  if(n.desde===addD(t,1))out.push({l:'info',k:'ini',msg:`Inicia ${n.tipo.toLowerCase()} mañana`,pid:n.pid,nid:n.id});
+ });
+ const act=db.personal.filter(p=>!p.baja);
+ if(!isWE(t)&&act.length){const pr=db.presentismo[t]||{};
+  const sin=act.filter(p=>!pr[p.id]&&!novActiva(p.id,t));
+  if(sin.length)out.push({l:'warn',k:'pres',msg:`Presentismo de hoy sin cargar: ${plural(sin.length,'persona')}`,go:'presentismo'});
+  act.filter(p=>pr[p.id]==='A'&&!novActiva(p.id,t)).forEach(p=>out.push({l:'crit',k:'aus',msg:'Ausente sin aviso hoy',pid:p.id}))}
+ const ur=c.ultimoRespaldo;
+ if((db.tareas.length||db.personal.length)&&(!ur||diff(ur.slice(0,10),t)>=30))out.push({l:'warn',k:'bk',msg:ur?`Último respaldo hace ${diff(ur.slice(0,10),t)} días`:'Todavía no descargaste un respaldo propio (.json)',go:'config'});
+ return out.sort((a,b)=>LVL[a.l].o-LVL[b.l].o)}
+function nivelTarea(x,al){if(CERRADOS.includes(x.estado))return null;const a=al.filter(a=>a.tid===x.id);return a.length?a[0]:{l:'good',msg:'Al día'}}
+function lvTag(a){if(!a)return'<span class="muted small">—</span>';const n=a.l==='good'?'Al día':a.msg;return`<span class="lv"><span class="dot d-${a.l}"></span>${esc(n)}</span>`}
+function alertTitle(a){if(a.tid){const x=T(a.tid);return x?x.titulo:''}if(a.pid)return pname(a.pid);if(a.go==='presentismo')return'Presentismo';if(a.go==='config')return'Respaldo de datos';return''}
+function alertSub(a){if(a.tid){const x=T(a.tid);return x?`${a.msg} · ${x.estado} · ${pname(x.respId)}`:a.msg}return a.msg}
+function clickAlert(i){const a=window._al[i];if(a.tid)openTarea(a.tid);else if(a.nid)openNovForm(a.nid);else if(a.pid)openPersona(a.pid);else if(a.go)go(a.go)}
+
+/* ============ NAVEGACIÓN ============ */
+function go(v){ui.view=v;render();window.scrollTo(0,0)}
+function render(){
+ const al=alertas();window._al=al;const nc=al.filter(a=>a.l==='crit').length;
+ $('hTitle').textContent='Panel de Novedades · '+db.config.dependencia;
+ const d=new Date();$('hSub').textContent=`${db.config.unidad} · ${DIAS[d.getDay()]} ${fmt(today())}`;
+ $('nav').innerHTML=VIEWS.map(([k,l])=>`<button class="${ui.view===k?'on':''}" onclick="go('${k}')">${l}${k==='tablero'&&nc?`<span class="badge">${nc}</span>`:''}</button>`).join('');
+ const m=$('main');
+ if(!db.personal.length&&!db.tareas.length&&ui.view==='tablero'){m.innerHTML=rWelcome();return}
+ m.innerHTML={tablero:rTablero,tareas:rTareas,personal:rPersonal,presentismo:rPresentismo,informes:rInformes,config:rConfig}[ui.view](al);
+}
+function rWelcome(){return`<div class="welcome card"><h2>Bienvenido al Panel de Novedades</h2>
+<p class="muted">Todo queda guardado en este navegador, en tu PC. No usa internet. Exportá un respaldo periódicamente desde <b>Configuración</b>.</p>
+<p>Para empezar:</p><div class="row" style="justify-content:center">
+<button class="btn primary" onclick="go('personal');openPersona()">1. Cargar mi personal</button>
+<button class="btn" onclick="openTareaForm()">2. Registrar una tarea</button>
+<button class="btn" onclick="cargarDemo()">Ver con datos de ejemplo</button></div></div>`}
+
+/* ============ GRÁFICOS ============ */
+function barsH(items,empty){if(!items.length||items.every(i=>!i.v))return`<div class="empty">${empty||'Sin datos en el período'}</div>`;const m=Math.max(...items.map(i=>i.v),1);
+ return`<div class="bars">${items.map(i=>`<div class="bar-row" title="${esc(i.k)}: ${i.v}"><span class="bl">${esc(i.k)}</span><span class="bt"><span class="bf" style="width:${i.v/m*100}%"></span></span><span class="bv">${i.v}</span></div>`).join('')}</div>`}
+function barsV(items){if(items.every(i=>!i.v))return`<div class="empty">Sin tareas cumplidas en el período</div>`;const m=Math.max(...items.map(i=>i.v),1);const lab=items.length<=14;
+ return`<div class="cols">${items.map(i=>`<div class="col" title="${esc(i.k)}: ${i.v}">${lab&&i.v?`<span class="cv">${i.v}</span>`:''}<span class="cb" style="height:${Math.round(i.v/m*140)}px"></span></div>`).join('')}</div>
+ <div class="cls">${items.map((i,n)=>`<span>${(lab||n%5===0)?esc(i.s):''}</span>`).join('')}</div>`}
+function serieCumplidas(R,tareas){const res=[];const cum=tareas.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R));
+ if(diff(R[0],R[1])<=40){eachDay(R[0],R[1]).forEach(d=>res.push({k:fmt(d),s:diff(R[0],R[1])<=7?DIAS[pd(d).getDay()]+' '+pd(d).getDate():String(pd(d).getDate()),v:cum.filter(x=>x.cierre===d).length}))}
+ else{const y=pd(R[0]).getFullYear();for(let m=0;m<12;m++){const k=y+'-'+pad(m+1);res.push({k:MESES[m]+' '+y,s:MESES[m],v:cum.filter(x=>x.cierre.slice(0,7)===k).length})}}
+ return res}
+const countBy=(arr,fn,keys)=>{const m={};arr.forEach(x=>{const k=fn(x)||'—';m[k]=(m[k]||0)+1});const ks=keys||Object.keys(m).sort((a,b)=>m[b]-m[a]);return ks.map(k=>({k,v:m[k]||0}))};
+
+/* ============ TABLERO ============ */
+function rTablero(al){const t=today(),c=db.config,R=rango(ui.per);
+ const ab=db.tareas.filter(x=>!CERRADOS.includes(x.estado));
+ const venc=ab.filter(x=>x.plazo&&x.plazo<t).length;
+ const porv=ab.filter(x=>x.plazo&&x.plazo>=t&&diff(t,x.plazo)<=c.diasAviso).length;
+ const sinNov=new Set(al.filter(a=>a.k==='sinnov'||a.k==='susp').map(a=>a.tid)).size;
+ const nuevas=db.tareas.filter(x=>inR(x.alta,R)).length;
+ const cump=db.tareas.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R)).length;
+ const act=db.personal.filter(p=>!p.baja);
+ const hoy=act.map(p=>({p,e:estadoPersona(p.id,t)}));
+ const pres=hoy.filter(h=>h.e&&(h.e.c==='P'||h.e.c==='T')).length;
+ const perL={hoy:'hoy',semana:'esta semana',mes:'este mes',anio:'este año'}[ui.per];
+ const grupos={};hoy.forEach(h=>{const k=h.e?h.e.t:'Sin cargar';(grupos[k]=grupos[k]||[]).push(h.p)});
+ const ordG=['Presente','Llegó tarde','Ausente sin aviso','Parte de enfermo',...TIPOS_NOV.map(x=>x.t).filter(x=>x!=='Parte de enfermo'),'Sin cargar'];
+ const gDot=k=>k==='Presente'?'good':k==='Llegó tarde'?'warn':k==='Ausente sin aviso'?'crit':k==='Sin cargar'?'none':'info';
+ return`<div class="toolbar"><b>Período:</b>${['hoy','semana','mes','anio'].map(p=>`<button class="btn sm ${ui.per===p?'primary':''}" onclick="ui.per='${p}';render()">${{hoy:'Hoy',semana:'Semana',mes:'Mes',anio:'Año'}[p]}</button>`).join('')}
+ <span class="muted small">${fmt(R[0])} al ${fmt(R[1])}</span></div>
+ <div class="kpis">
+  <div class="kpi info" onclick="presetT('abiertas')"><div class="l">Tareas abiertas</div><div class="v">${ab.length}</div><div class="s">en curso, en trámite, etc.</div></div>
+  <div class="kpi crit" onclick="presetT('venc')"><div class="l">⛔ Vencidas</div><div class="v">${venc}</div><div class="s">plazo cumplido sin terminar</div></div>
+  <div class="kpi serious" onclick="presetT('porv')"><div class="l">▲ Por vencer</div><div class="v">${porv}</div><div class="s">en ${c.diasAviso} días o menos</div></div>
+  <div class="kpi warn" onclick="presetT('sinnov')"><div class="l">◷ Sin novedad</div><div class="v">${sinNov}</div><div class="s">${c.diasSinNovedad}+ días sin reporte</div></div>
+  <div class="kpi good" onclick="presetT('cump')"><div class="l">✔ Cumplidas ${perL}</div><div class="v">${cump}</div><div class="s">${nuevas} nuevas ${perL}</div></div>
+  <div class="kpi ${act.length&&pres<act.length?'info':'good'}" onclick="go('presentismo')"><div class="l">Personal presente hoy</div><div class="v">${pres}<span style="font-size:16px;color:var(--text-2)"> / ${act.length}</span></div><div class="s">${act.length-pres} con novedad o sin cargar</div></div>
+ </div>
+ <div class="grid g3">
+  <div class="card"><h2>Alertas <small>${al.length?plural(al.length,'alerta'):'todo en orden'}</small></h2>
+   ${al.length?`<div class="alist">${al.map((a,i)=>`<div class="al ${a.l}" onclick="clickAlert(${i})"><span class="ic">${LVL[a.l].n}</span><span class="tx"><b>${esc(alertTitle(a))}</b><span>${esc(alertSub(a))}</span></span></div>`).join('')}</div>`:'<div class="empty">✔ Sin alertas. Todo al día.</div>'}
+  </div>
+  <div class="card"><h2>Personal hoy <small>${fmt(t)}</small></h2>
+   ${act.length?`<div class="plist">${ordG.filter(k=>grupos[k]).map(k=>`<div class="pg"><h4><span class="dot d-${gDot(k)}"></span>${esc(k)} (${grupos[k].length})</h4><div>${grupos[k].map(p=>`<a href="#" onclick="openPersona(${p.id});return false">${esc((p.grado?p.grado+' ':'')+p.apellido)}</a>`).join(' · ')}</div></div>`).join('')}</div>`:'<div class="empty">Cargá tu personal en la pestaña Personal</div>'}
+  </div>
+ </div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card"><h2>Tareas cumplidas <small>${perL}</small></h2>${barsV(serieCumplidas(ui.per==='hoy'?rango('semana'):R,db.tareas))}${ui.per==='hoy'?'<div class="muted small" style="margin-top:6px">Se muestra la semana para dar contexto.</div>':''}</div>
+  <div class="card"><h2>Tareas abiertas por estado</h2>${barsH(countBy(ab,x=>x.estado,ESTADOS.filter(e=>!CERRADOS.includes(e))),'No hay tareas abiertas')}</div>
+  <div class="card"><h2>Tareas abiertas por sección</h2>${barsH(countBy(ab,x=>x.seccion),'No hay tareas abiertas')}</div>
+  <div class="card"><h2>Carga de trabajo por responsable <small>tareas abiertas</small></h2>${barsH(countBy(ab,x=>x.respId==null?'Yo (Jefe)':(P(x.respId)?((P(x.respId).grado?P(x.respId).grado+' ':'')+P(x.respId).apellido):'—')).slice(0,10),'No hay tareas abiertas')}</div>
+ </div>`}
+function presetT(p){ui.f={q:'',estado:p==='cump'?'Cumplida':'abiertas',sec:'',resp:'',origen:'',preset:p==='abiertas'||p==='cump'?'':p};go('tareas')}
+
+/* ============ TAREAS ============ */
+function filtrarTareas(al){const f=ui.f,t=today();const q=f.q.toLowerCase();
+ return db.tareas.filter(x=>{
+  if(f.estado==='abiertas'&&CERRADOS.includes(x.estado))return false;
+  if(f.estado&&f.estado!=='abiertas'&&f.estado!=='todas'&&x.estado!==f.estado)return false;
+  if(f.sec&&x.seccion!==f.sec)return false;
+  if(f.resp!==''){if(f.resp==='yo'?x.respId!=null:String(x.respId)!==f.resp)return false}
+  if(f.origen&&x.origen!==f.origen)return false;
+  if(f.preset){const ks=al.filter(a=>a.tid===x.id).map(a=>a.k);if(f.preset==='sinnov'?!(ks.includes('sinnov')||ks.includes('susp')):f.preset==='alerta'?!ks.length:!ks.includes(f.preset))return false}
+  if(q&&!(x.titulo+' '+x.detalle+' '+x.ref+' '+pname(x.respId)+' '+x.hist.map(h=>h.t).join(' ')).toLowerCase().includes(q))return false;
+  return true})}
+function rTareas(al){const f=ui.f;const list=filtrarTareas(al);
+ const lvO=x=>{const a=nivelTarea(x,al);return a?(a.l==='good'?5:LVL[a.l].o):9};
+ list.sort((a,b)=>lvO(a)-lvO(b)||(a.plazo||'9999').localeCompare(b.plazo||'9999')||b.id-a.id);
+ const presetN={venc:'Vencidas',porv:'Por vencer',sinnov:'Sin novedad',urg:'Urgentes sin iniciar',alerta:'Con alguna alerta'};
+ return`<div class="toolbar noprint">
+  <input id="fq" placeholder="Buscar (título, detalle, ref. GDE, persona…)" value="${esc(f.q)}" oninput="ui.f.q=this.value;rerenderList()" style="min-width:260px">
+  <select onchange="ui.f.estado=this.value;render()">${opts([{v:'abiertas',l:'Abiertas'},{v:'todas',l:'Todas'},...ESTADOS],f.estado)}</select>
+  <select onchange="ui.f.sec=this.value;render()">${opts(db.config.secciones,f.sec,'Todas las secciones')}</select>
+  <select onchange="ui.f.resp=this.value;render()"><option value="">Todos los responsables</option><option value="yo" ${f.resp==='yo'?'selected':''}>Yo (Jefe)</option>${db.personal.map(p=>`<option value="${p.id}" ${String(p.id)===f.resp?'selected':''}>${esc(pname(p.id))}</option>`).join('')}</select>
+  <select onchange="ui.f.origen=this.value;render()">${opts(ORIGENES,f.origen,'Todo origen')}</select>
+  <select onchange="ui.f.preset=this.value;render()">${opts(Object.entries(presetN).map(([v,l])=>({v,l})),f.preset,'Sin filtro de alerta')}</select>
+  <div class="spacer"></div>
+  <button class="btn sm" onclick="exportCSV(filtrarTareas(alertas()),'tareas')">Exportar CSV</button>
+  <button class="btn primary sm" onclick="openTareaForm()">＋ Nueva tarea</button>
+ </div>
+ <div class="card" style="padding:0"><div class="tw" id="tlist">${tablaTareas(list,al)}</div></div>
+ <div class="legend"><span><span class="dot d-crit"></span>Vencida / crítico</span><span><span class="dot d-serious"></span>Por vencer / urgente</span><span><span class="dot d-warn"></span>Sin novedad / revisar</span><span><span class="dot d-good"></span>Al día</span></div>`}
+function rerenderList(){const al=alertas();const list=filtrarTareas(al);const lvO=x=>{const a=nivelTarea(x,al);return a?(a.l==='good'?5:LVL[a.l].o):9};list.sort((a,b)=>lvO(a)-lvO(b)||(a.plazo||'9999').localeCompare(b.plazo||'9999'));$('tlist').innerHTML=tablaTareas(list,al)}
+function tablaTareas(list,al){if(!list.length)return'<div class="empty">No hay tareas con estos filtros</div>';
+ return`<table><thead><tr><th>Semáforo</th><th>Tarea</th><th class="hm">Sección</th><th class="hm">Responsable</th><th class="hm">Origen</th><th>Estado</th><th>Plazo</th><th class="hm">Últ. novedad</th><th class="noprint hm"></th></tr></thead><tbody>
+ ${list.map(x=>`<tr class="click" onclick="openTarea(${x.id})"><td>${lvTag(nivelTarea(x,al))}</td>
+ <td><b>${esc(x.titulo)}</b>${x.prioridad==='Urgente'||x.prioridad==='Alta'?` <span class="pill">${x.prioridad}</span>`:''}${x.ref?`<div class="muted small">${esc(x.ref)}</div>`:''}</td>
+ <td class="small hm">${esc(x.seccion)}</td><td class="small hm">${esc(pname(x.respId))}</td><td class="small hm">${esc(x.origen)}<div class="muted">${esc(x.canal)}</div></td>
+ <td>${estPill(x.estado)}</td><td class="small">${fmt(x.plazo)}</td><td class="small hm">${fmt(x.ultNov)}<div class="muted">${esc((x.hist[x.hist.length-1]||{}).t||'').slice(0,50)}</div></td>
+ <td class="noprint hm"><button class="btn sm" onclick="event.stopPropagation();openTarea(${x.id},true)">Novedad</button></td></tr>`).join('')}</tbody></table>`}
+
+function openTareaForm(id,pre){const x=id?T(id):Object.assign({titulo:'',detalle:'',seccion:db.config.secciones[0]||'',respId:null,origen:'Orden propia',canal:'Verbal',ref:'',prioridad:'Normal',estado:'A realizar',alta:today(),plazo:''},pre||{});
+ modal(id?'Editar tarea':'Nueva tarea / orden',`<div class="form">
+ <label class="f full">Título *<input id="f_tit" value="${esc(x.titulo)}" placeholder="Ej.: Reparar enlace radio torre de control"></label>
+ <label class="f full">Detalle<textarea id="f_det">${esc(x.detalle)}</textarea></label>
+ <label class="f">Sección<select id="f_sec">${opts(db.config.secciones,x.seccion)}</select></label>
+ <label class="f">Responsable<select id="f_resp">${personOpts(x.respId)}</select></label>
+ <label class="f">Origen<select id="f_ori">${opts(ORIGENES,x.origen)}</select></label>
+ <label class="f">Recibido por<select id="f_can">${opts(CANALES,x.canal)}</select></label>
+ <label class="f full">Referencia (N.º GDE, asunto del correo, quién lo pidió…)<input id="f_ref" value="${esc(x.ref)}"></label>
+ <label class="f">Prioridad<select id="f_pri">${opts(PRIORIDADES,x.prioridad)}</select></label>
+ <label class="f">Estado<select id="f_est">${opts(ESTADOS,x.estado)}</select></label>
+ <label class="f">Fecha de alta<input type="date" id="f_alta" value="${x.alta||''}"></label>
+ <label class="f">Plazo (vencimiento)<input type="date" id="f_plazo" value="${x.plazo||''}"></label></div>`,
+ `${id?`<button class="btn danger" onclick="delTarea(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveTarea(${id||0})">Guardar</button>`);
+ setTimeout(()=>$('f_tit')?.focus(),50)}
+function saveTarea(id){const titulo=val('f_tit');if(!titulo){toast('Falta el título');return}
+ const t=today();let x=id?T(id):null;const prevE=x?x.estado:null;
+ const data={titulo,detalle:val('f_det'),seccion:val('f_sec'),respId:val('f_resp')?Number(val('f_resp')):null,origen:val('f_ori'),canal:val('f_can'),ref:val('f_ref'),prioridad:val('f_pri'),estado:val('f_est'),alta:val('f_alta')||t,plazo:val('f_plazo')||null};
+ if(!x){x=Object.assign({id:nid(),hist:[{f:data.alta,t:`Alta: ${data.origen} (${data.canal})`,e:data.estado}],ultNov:data.alta,cierre:null},data);db.tareas.push(x)}
+ else{Object.assign(x,data);if(prevE!==data.estado){x.hist.push({f:t,t:'Cambio de estado',e:data.estado});x.ultNov=t}}
+ setCierre(x,t);save();const pf=ui.parteFor;closeM();toast('Tarea guardada');
+ render();if(pf!==null)openParte(pf)}
+function delTarea(id){if(!confirm('¿Eliminar esta tarea y todo su historial?'))return;db.tareas=db.tareas.filter(x=>x.id!==id);save();closeM();render();toast('Tarea eliminada')}
+function openTarea(id,focusNov){const x=T(id);if(!x)return;const al=alertas().filter(a=>a.tid===id);
+ modal(esc(x.titulo),`<div class="row" style="margin-bottom:10px">${estPill(x.estado)} <span class="pill">Prioridad ${esc(x.prioridad)}</span> ${al.map(a=>lvTag(a)).join(' ')}</div>
+ <table class="small"><tr><td class="muted">Responsable</td><td>${esc(pname(x.respId))}</td><td class="muted">Sección</td><td>${esc(x.seccion)}</td></tr>
+ <tr><td class="muted">Origen</td><td>${esc(x.origen)} · ${esc(x.canal)}</td><td class="muted">Referencia</td><td>${esc(x.ref||'—')}</td></tr>
+ <tr><td class="muted">Alta</td><td>${fmt(x.alta)}</td><td class="muted">Plazo</td><td>${fmt(x.plazo)}${x.cierre?` · Cierre ${fmt(x.cierre)}`:''}</td></tr></table>
+ ${x.detalle?`<p style="white-space:pre-wrap">${esc(x.detalle)}</p>`:''}
+ <div class="card" style="margin:12px 0;background:var(--surface-2)"><h2>Registrar novedad</h2>
+  <div class="form"><label class="f full">Novedad<textarea id="n_txt" placeholder="Ej.: Se cambió el conector, queda pendiente prueba de enlace"></textarea></label>
+  <label class="f">Nuevo estado<select id="n_est">${opts(ESTADOS,x.estado)}</select></label>
+  <label class="f">Fecha<input type="date" id="n_f" value="${today()}"></label></div>
+  <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn primary" onclick="addNov(${id})">Guardar novedad</button></div></div>
+ <h2 style="font-size:14px">Historial</h2><div class="hist">${x.hist.slice().reverse().map(h=>`<div><b>${fmt(h.f)}</b> · ${estPill(h.e)}<br>${esc(h.t)}</div>`).join('')}</div>`,
+ `<button class="btn" onclick="openTareaForm(${id})">Editar datos</button><button class="btn" onclick="closeM()">Cerrar</button>`,true);
+ if(focusNov)setTimeout(()=>$('n_txt')?.focus(),50)}
+function addNov(id){const x=T(id);const txt=val('n_txt'),e=val('n_est'),f=val('n_f')||today();
+ if(!txt&&e===x.estado){toast('Escribí la novedad o cambiá el estado');return}
+ x.hist.push({f,t:txt||'Cambio de estado',e});if(!x.ultNov||f>=x.ultNov)x.ultNov=f;x.estado=e;setCierre(x,f);save();render();openTarea(id);toast('Novedad registrada')}
+
+/* ============ RECIBIR PARTE ============ */
+function openParte(pid){ui.parteFor=null;const sel=pid===undefined?'':pid;
+ const ts=sel===''?[]:db.tareas.filter(x=>!CERRADOS.includes(x.estado)&&String(x.respId??'yo')===String(sel));
+ modal('Recibir parte de novedades',`<label class="f">¿Quién informa?<select id="pp" onchange="openParte(this.value)"><option value="">— Elegir —</option><option value="yo" ${sel==='yo'?'selected':''}>Yo (Jefe) – mis tareas</option>${db.personal.filter(p=>!p.baja).map(p=>`<option value="${p.id}" ${String(p.id)===String(sel)?'selected':''}>${esc(pname(p.id))}</option>`).join('')}</select></label>
+ ${sel===''?'<p class="muted">Elegí la persona y vas a ver todas sus tareas abiertas para actualizarlas de una sola vez.</p>':`
+ <h2 style="font-size:14px;margin-top:16px">Tareas abiertas (${ts.length})</h2>
+ ${ts.length?`<div>${ts.map(x=>`<div class="prow"><div class="pt"><b>${esc(x.titulo)}</b><div class="muted small">Plazo ${fmt(x.plazo)} · últ. novedad ${fmt(x.ultNov)}</div></div><select id="pe_${x.id}">${opts(ESTADOS,x.estado)}</select><input id="pn_${x.id}" placeholder="Novedad informada (vacío = sin cambios)"></div>`).join('')}</div>`:'<p class="muted">No tiene tareas abiertas.</p>'}
+ <div class="row" style="margin-top:12px"><button class="btn sm" onclick="parteNueva('${sel}')">＋ Tarea nueva que informa</button>${sel!=='yo'?`<button class="btn sm" onclick="closeM();openNovForm(null,{pid:${Number(sel)}})">＋ Novedad de personal (licencia, parte de enfermo…)</button>`:''}</div>`}`,
+ `<button class="btn" onclick="closeM()">Cancelar</button>${ts.length?`<button class="btn primary" onclick="saveParte('${sel}')">Guardar parte</button>`:''}`,true)}
+function parteNueva(sel){const pre={respId:sel==='yo'?null:Number(sel),origen:sel==='yo'?'Orden propia':'Novedad de subalterno',canal:'Verbal'};const p=P(pre.respId);if(p)pre.seccion=p.seccion;closeM();openTareaForm(null,pre);ui.parteFor=sel}
+function saveParte(sel){const t=today();let n=0;
+ db.tareas.filter(x=>!CERRADOS.includes(x.estado)&&String(x.respId??'yo')===String(sel)).forEach(x=>{const e=val('pe_'+x.id),txt=val('pn_'+x.id);if(!e)return;
+  if(txt||e!==x.estado){x.hist.push({f:t,t:(txt||'Cambio de estado')+(sel!=='yo'?' (informado por '+pname(x.respId)+')':''),e});x.estado=e;x.ultNov=t;setCierre(x,t);n++}});
+ save();closeM();render();toast(n?`Parte guardado: ${plural(n,'tarea actualizada','tareas actualizadas')}`:'Sin cambios')}
+
+/* ============ PERSONAL ============ */
+function estadoNov(n){const t=today();if(n.tipo==='Parte de enfermo'&&!n.alta&&n.hasta&&n.hasta<t)return{l:'crit',t:'Vencido sin alta'};if(n.desde>t)return{l:'info',t:'Próxima'};if(n.tipo==='Parte de enfermo'&&n.alta)return{l:'good',t:'Con alta'};if(!n.hasta||n.hasta>=t)return{l:'serious',t:'Vigente'};return{l:'none',t:'Finalizada'}}
+function rPersonal(){const t=today();const act=db.personal.slice().sort((a,b)=>(a.baja-b.baja)||a.seccion.localeCompare(b.seccion)||a.apellido.localeCompare(b.apellido));
+ let nov=db.novPersonal.slice().sort((a,b)=>b.desde.localeCompare(a.desde));
+ if(ui.nf==='vigentes')nov=nov.filter(n=>{const e=estadoNov(n);return e.t==='Vigente'||e.t==='Próxima'||e.l==='crit'});
+ return`<div class="grid g2"><div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Nómina <small>${db.personal.filter(p=>!p.baja).length} personas</small></h2><div class="spacer"></div><button class="btn primary sm" onclick="openPersona()">＋ Agregar persona</button></div>
+ ${act.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Sección / función</th><th>Hoy</th><th>Tareas abiertas</th></tr></thead><tbody>${act.map(p=>{const e=estadoPersona(p.id,t);const na=db.tareas.filter(x=>x.respId===p.id&&!CERRADOS.includes(x.estado)).length;
+ return`<tr class="click" onclick="openPersona(${p.id})" style="${p.baja?'opacity:.5':''}"><td><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b>${p.nombre?', '+esc(p.nombre):''}${p.baja?' <span class="pill">Baja</span>':''}</td><td class="small">${esc(p.seccion)}<div class="muted">${esc(p.funcion||'')}</div></td><td class="small">${e?esc(e.t):'<span class="muted">Sin cargar</span>'}</td><td>${na}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Todavía no cargaste personal</div>'}</div>
+ <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Novedades de personal</h2><select onchange="ui.nf=this.value;render()">${opts([{v:'vigentes',l:'Vigentes, próximas y vencidas'},{v:'todas',l:'Todas'}],ui.nf)}</select><div class="spacer"></div><button class="btn primary sm" onclick="openNovForm()">＋ Novedad</button></div>
+ ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}</td><td class="small">${fmt(n.desde)}</td><td class="small">${fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
+function openPersona(id){const p=id?P(id):{grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',obs:'',baja:false};
+ const nov=id?db.novPersonal.filter(n=>n.pid===id).sort((a,b)=>b.desde.localeCompare(a.desde)):[];const ts=id?db.tareas.filter(x=>x.respId===id&&!CERRADOS.includes(x.estado)):[];
+ modal(id?esc(pname(id)):'Agregar persona',`<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
+ <label class="f">Sección<select id="p_sec">${opts(db.config.secciones,p.seccion)}</select></label>
+ <label class="f">Apellido *<input id="p_ap" value="${esc(p.apellido)}"></label><label class="f">Nombre<input id="p_no" value="${esc(p.nombre)}"></label>
+ <label class="f full">Función / puesto<input id="p_fu" value="${esc(p.funcion)}"></label>
+ <label class="f full">Observaciones<textarea id="p_ob">${esc(p.obs||'')}</textarea></label>
+ <label class="full row small"><input type="checkbox" id="p_bj" ${p.baja?'checked':''}> Ya no está a mi cargo (pase, baja). Se conserva el historial.</label></div>
+ ${id?`<h2 style="font-size:14px;margin-top:16px">Tareas abiertas (${ts.length})</h2>${ts.map(x=>`<div class="small"><a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a> · ${x.estado} · plazo ${fmt(x.plazo)}</div>`).join('')||'<div class="muted small">Ninguna</div>'}
+ <h2 style="font-size:14px;margin-top:14px">Novedades de personal</h2>${nov.map(n=>`<div class="small"><a href="#" onclick="openNovForm(${n.id});return false">${esc(n.tipo)}</a> · ${fmt(n.desde)} al ${fmt(n.hasta)} · ${estadoNov(n).t}</div>`).join('')||'<div class="muted small">Ninguna</div>'}`:''}`,
+ `${id?`<button class="btn danger" onclick="delPersona(${id})">Eliminar</button><button class="btn" onclick="closeM();openNovForm(null,{pid:${id}})">＋ Novedad</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="savePersona(${id||0})">Guardar</button>`);
+ setTimeout(()=>$('p_ap')&&!id&&$('p_gr').focus(),50)}
+function savePersona(id){const ap=val('p_ap');if(!ap){toast('Falta el apellido');return}
+ const d={grado:val('p_gr'),apellido:ap,nombre:val('p_no'),seccion:val('p_sec'),funcion:val('p_fu'),obs:val('p_ob'),baja:$('p_bj').checked};
+ if(id)Object.assign(P(id),d);else db.personal.push(Object.assign({id:nid()},d));save();closeM();render();toast('Personal guardado')}
+function delPersona(id){const used=db.tareas.some(x=>x.respId===id)||db.novPersonal.some(n=>n.pid===id);
+ if(used){alertBox('Esta persona tiene tareas o novedades registradas. Para no perder el historial, marcá "Ya no está a mi cargo" en lugar de eliminarla.');return}
+ if(!confirm('¿Eliminar a '+pname(id)+'?'))return;db.personal=db.personal.filter(p=>p.id!==id);save();closeM();render()}
+function alertBox(m){toast(m)}
+function openNovForm(id,pre){const n=id?db.novPersonal.find(x=>x.id===id):Object.assign({pid:'',tipo:'Licencia anual',desde:today(),hasta:'',ref:'',obs:'',alta:false},pre||{});
+ if(!db.personal.length){toast('Primero cargá tu personal');return}
+ modal(id?'Novedad de personal':'Nueva novedad de personal',`<div class="form">
+ <label class="f full">Personal *<select id="v_p">${personOpts(n.pid,'— Elegir —')}</select></label>
+ <label class="f">Tipo<select id="v_t" onchange="$('v_altaw').style.display=this.value==='Parte de enfermo'?'flex':'none'">${opts(TIPOS_NOV.map(x=>x.t),n.tipo)}</select></label>
+ <label class="f">Referencia (N.º de parte, GDE, OD…)<input id="v_r" value="${esc(n.ref)}"></label>
+ <label class="f">Desde *<input type="date" id="v_d" value="${n.desde||''}"></label>
+ <label class="f">Hasta (inclusive)<input type="date" id="v_h" value="${n.hasta||''}"></label>
+ <label class="f full">Observaciones<textarea id="v_o">${esc(n.obs)}</textarea></label>
+ <label class="full row small" id="v_altaw" style="display:${n.tipo==='Parte de enfermo'?'flex':'none'}"><input type="checkbox" id="v_a" ${n.alta?'checked':''}> Tiene el alta médica (se reintegró)</label></div>
+ <p class="muted small">Mientras esté vigente, el presentismo de esa persona se completa solo con esta novedad. Un parte de enfermo sin alta sigue contando como ausencia y genera alerta al vencer.</p>`,
+ `${id?`<button class="btn danger" onclick="delNov(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveNov(${id||0})">Guardar</button>`)}
+function saveNov(id){const pid=val('v_p'),desde=val('v_d');if(!pid||!desde){toast('Completá personal y fecha desde');return}
+ let hasta=val('v_h')||null;if(hasta&&hasta<desde){toast('La fecha "hasta" es anterior a "desde"');return}
+ const d={pid:Number(pid),tipo:val('v_t'),desde,hasta,ref:val('v_r'),obs:val('v_o'),alta:$('v_a').checked&&val('v_t')==='Parte de enfermo'};
+ if(d.alta&&(!d.hasta||d.hasta>today()))d.hasta=d.hasta&&d.hasta<today()?d.hasta:today();
+ if(id)Object.assign(db.novPersonal.find(x=>x.id===id),d);else db.novPersonal.push(Object.assign({id:nid()},d));save();closeM();render();toast('Novedad de personal guardada')}
+function delNov(id){if(!confirm('¿Eliminar esta novedad de personal?'))return;db.novPersonal=db.novPersonal.filter(x=>x.id!==id);save();closeM();render()}
+
+/* ============ PRESENTISMO ============ */
+function rPresentismo(){const f=ui.pf||today();const act=db.personal.filter(p=>!p.baja).sort((a,b)=>a.seccion.localeCompare(b.seccion)||a.apellido.localeCompare(b.apellido));
+ if(!act.length)return'<div class="card empty">Cargá tu personal en la pestaña Personal para llevar el presentismo.</div>';
+ const pr=db.presentismo[f]||{};const d=pd(f);const m0=ds(new Date(d.getFullYear(),d.getMonth(),1)),m1=ds(new Date(d.getFullYear(),d.getMonth()+1,0));const days=eachDay(m0,m1);
+ let secAnt='';
+ return`<div class="grid g-pres"><div class="card"><div class="row" style="margin-bottom:10px">
+  <button class="btn sm" onclick="ui.pf=addD('${f}',-1);render()">‹</button><input type="date" value="${f}" onchange="ui.pf=this.value||null;render()"><button class="btn sm" onclick="ui.pf=addD('${f}',1);render()">›</button>
+  <b>${DIAS[d.getDay()]}</b>${f!==today()?`<button class="btn sm ghost" onclick="ui.pf=null;render()">Hoy</button>`:''}</div>
+  <button class="btn sm" style="margin-bottom:10px" onclick="todosPresentes('${f}')">Marcar presentes a los que faltan cargar</button>
+  <table><tbody>${act.map(p=>{const e=estadoPersona(p.id,f);const h=secAnt!==p.seccion?`<tr><td colspan="2" class="small muted" style="background:var(--surface-2)">${esc(p.seccion)}</td></tr>`:'';secAnt=p.seccion;
+  return h+`<tr><td class="small"><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b></td><td style="text-align:right">${e&&e.auto?`<span class="lv"><span class="dot d-info"></span>${esc(e.t)}</span>`:['P','T','A'].map(c=>`<button class="btn sm pres-btn ${c} ${pr[p.id]===c?'on':''}" title="${PRES[c]}" onclick="setPres(${p.id},'${c}')">${c}</button>`).join(' ')}</td></tr>`}).join('')}</tbody></table>
+  <div class="legend"><span><b>P</b> Presente</span><span><b>T</b> Tarde</span><span><b>A</b> Ausente sin aviso</span></div></div>
+ <div class="card"><h2>Planilla mensual <small>${MESES[d.getMonth()]} ${d.getFullYear()}</small></h2><div class="tw"><table class="mx"><thead><tr><th>Personal</th>${days.map(x=>`<th class="${isWE(x)?'we':''}">${pd(x).getDate()}</th>`).join('')}<th>P</th><th>T</th><th>A</th><th>Nov</th></tr></thead><tbody>
+ ${act.map(p=>{const c={P:0,T:0,A:0,N:0};const cells=days.map(x=>{if(x>today())return`<td class="${isWE(x)?'we':''}"></td>`;const e=estadoPersona(p.id,x);if(!e)return`<td class="${isWE(x)?'we':''}"></td>`;if(e.auto){if(!isWE(x))c.N++;return`<td class="c-nov" title="${esc(e.t)}">${e.c}</td>`}c[e.c]++;return`<td class="c-${e.c}" title="${esc(e.t)}">${e.c}</td>`}).join('');
+ return`<tr><td>${esc((p.grado?p.grado+' ':'')+p.apellido)}</td>${cells}<td>${c.P}</td><td>${c.T}</td><td>${c.A}</td><td>${c.N}</td></tr>`}).join('')}</tbody></table></div>
+ <div class="legend">${TIPOS_NOV.map(x=>`<span><b>${x.c}</b> ${x.t}</span>`).join('')}</div></div></div>`}
+function setPres(pid,c){const f=ui.pf||today();const pr=db.presentismo[f]=db.presentismo[f]||{};if(pr[pid]===c)delete pr[pid];else pr[pid]=c;save();render()}
+function todosPresentes(f){const pr=db.presentismo[f]=db.presentismo[f]||{};let n=0;db.personal.filter(p=>!p.baja).forEach(p=>{if(!pr[p.id]&&!novActiva(p.id,f)){pr[p.id]='P';n++}});save();render();toast(`${plural(n,'persona marcada','personas marcadas')} como presente`)}
+
+/* ============ INFORMES ============ */
+function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes')[0],r.b||today()];if(R[1]<R[0])R=[R[1],R[0]]}else R=rango(r.tipo);
+ const c=db.config,t=today();const sec=r.sec;
+ const tareas=db.tareas.filter(x=>!sec||x.seccion===sec);
+ const pers=db.personal.filter(p=>!sec||p.seccion===sec);
+ const nuevas=tareas.filter(x=>inR(x.alta,R));
+ const cump=tareas.filter(x=>x.estado==='Cumplida'&&inR(x.cierre,R)).sort((a,b)=>a.cierre.localeCompare(b.cierre));
+ const pend=tareas.filter(x=>x.alta<=R[1]&&(!CERRADOS.includes(x.estado)||(x.cierre&&x.cierre>R[1])));
+ const conPl=cump.filter(x=>x.plazo);const enPl=conPl.filter(x=>x.cierre<=x.plazo).length;
+ const corte=R[1]<t?R[1]:t;const vencPend=pend.filter(x=>x.plazo&&x.plazo<corte).length;ui._repR=R;
+ const novP=db.novPersonal.filter(n=>pers.some(p=>p.id===n.pid)&&n.desde<=R[1]&&(!n.hasta||n.hasta>=R[0])).sort((a,b)=>a.desde.localeCompare(b.desde));
+ const diasH=eachDay(R[0],R[1]<t?R[1]:t).filter(x=>!isWE(x));
+ const resP=pers.filter(p=>!p.baja).map(p=>{const k={P:0,T:0,A:0,N:0,S:0};diasH.forEach(x=>{const e=estadoPersona(p.id,x);if(!e)k.S++;else if(e.auto)k.N++;else k[e.c]++});return{p,k}});
+ const lbl={semana:'Semana actual',mes:'Mes actual',mesant:'Mes anterior',anio:'Año actual',pers:'Personalizado'};
+ const al=alertas();
+ return`<div class="toolbar noprint"><select onchange="ui.rep.tipo=this.value;render()">${opts(Object.entries(lbl).map(([v,l])=>({v,l})),r.tipo)}</select>
+ ${r.tipo==='pers'?`<input type="date" value="${R[0]}" onchange="ui.rep.a=this.value;render()"> al <input type="date" value="${R[1]}" onchange="ui.rep.b=this.value;render()">`:''}
+ <select onchange="ui.rep.sec=this.value;render()">${opts(c.secciones,sec,'Todas las secciones')}</select><div class="spacer"></div>
+ <button class="btn sm" onclick="exportInforme()">Exportar CSV</button>
+ <button class="btn primary sm" onclick="window.print()">Imprimir / Guardar PDF</button></div>
+ <div class="card rep"><div class="rep-h"><div class="muted small">${esc(c.unidad)} · ${esc(c.dependencia)}</div><h2>Informe de actividades${sec?' – '+esc(sec):''}</h2>
+ <div class="small">Período: <b>${fmt(R[0])} al ${fmt(R[1])}</b> · Generado el ${fmt(t)}${c.jefe?' · '+esc(c.jefe):''}</div></div>
+ <section><div class="kpis">
+  <div class="kpi info"><div class="l">Tareas recibidas / ordenadas</div><div class="v">${nuevas.length}</div></div>
+  <div class="kpi good"><div class="l">Tareas cumplidas</div><div class="v">${cump.length}</div></div>
+  <div class="kpi good"><div class="l">Cumplidas en plazo</div><div class="v">${conPl.length?Math.round(enPl/conPl.length*100)+'%':'—'}</div><div class="s">${enPl} de ${conPl.length} con plazo</div></div>
+  <div class="kpi warn"><div class="l">Pendientes al cierre</div><div class="v">${pend.length}</div></div>
+  <div class="kpi crit"><div class="l">Pendientes vencidas</div><div class="v">${vencPend}</div></div>
+  <div class="kpi info"><div class="l">Novedades de personal</div><div class="v">${novP.length}</div></div></div></section>
+ <section class="grid g2"><div><h3>Cumplidas por sección</h3>${barsH(countBy(cump,x=>x.seccion))}</div><div><h3>Tareas del período por origen</h3>${barsH(countBy(nuevas,x=>x.origen,ORIGENES))}</div>
+ <div><h3>Cumplidas por responsable</h3>${barsH(countBy(cump,x=>x.respId==null?'Jefe':(P(x.respId)?((P(x.respId).grado?P(x.respId).grado+' ':'')+P(x.respId).apellido):'—')))}</div><div><h3>Evolución de tareas cumplidas</h3>${barsV(serieCumplidas(diff(R[0],R[1])>40?[pd(R[0]).getFullYear()+'-01-01',pd(R[0]).getFullYear()+'-12-31']:R,cump))}</div></section>
+ <section><h3>Tareas cumplidas (${cump.length})</h3>${cump.length?`<table class="small"><thead><tr><th>Cierre</th><th>Tarea</th><th>Sección</th><th>Responsable</th><th>Origen</th><th>Plazo</th></tr></thead><tbody>${cump.map(x=>`<tr><td>${fmt(x.cierre)}</td><td>${esc(x.titulo)}</td><td>${esc(x.seccion)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.origen)}</td><td>${fmt(x.plazo)}${x.plazo?(x.cierre<=x.plazo?' ✔':' ✖'):''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
+ <section><h3>Tareas pendientes al cierre del período (${pend.length})</h3>${pend.length?`<table class="small"><thead><tr><th>Tarea</th><th>Responsable</th><th>Estado</th><th>Plazo</th><th>Situación</th></tr></thead><tbody>${pend.map(x=>`<tr><td>${esc(x.titulo)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.estado)}</td><td>${fmt(x.plazo)}</td><td>${lvTag(nivelTarea(x,al))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
+ <section><h3>Novedades de personal (${novP.length})</h3>${novP.length?`<table class="small"><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Referencia</th></tr></thead><tbody>${novP.map(n=>`<tr><td>${esc(pname(n.pid))}</td><td>${esc(n.tipo)}</td><td>${fmt(n.desde)}</td><td>${fmt(n.hasta)}</td><td>${esc(n.ref||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin novedades</div>'}</section>
+ <section><h3>Presentismo (${diasH.length} días hábiles)</h3>${resP.length?`<table class="small"><thead><tr><th>Personal</th><th>Presente</th><th>Tarde</th><th>Ausente s/aviso</th><th>Con novedad</th><th>Sin dato</th></tr></thead><tbody>${resP.map(({p,k})=>`<tr><td>${esc(pname(p.id))}</td><td>${k.P}</td><td>${k.T}</td><td>${k.A}</td><td>${k.N}</td><td>${k.S}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
+ <section><h3>Observaciones</h3><textarea placeholder="Escribí aquí observaciones para el informe (se imprimen)"></textarea></section></div>`}
+
+function exportInforme(){const R=ui._repR,sec=ui.rep.sec;exportCSV(db.tareas.filter(x=>(!sec||x.seccion===sec)&&(inR(x.alta,R)||inR(x.cierre,R))),'informe_tareas')}
+/* ============ CONFIGURACIÓN / RESPALDO ============ */
+function rConfig(){const c=db.config;setTimeout(loadSnaps,0);return`<div class="grid g2"><div class="card"><h2>Datos generales y umbrales de alerta</h2><div class="form">
+ <label class="f">Unidad<input id="c_u" value="${esc(c.unidad)}"></label><label class="f">Dependencia<input id="c_d" value="${esc(c.dependencia)}"></label>
+ <label class="f full">Jefe (aparece en los informes)<input id="c_j" value="${esc(c.jefe)}" placeholder="Grado, nombre y cargo"></label>
+ <label class="f">Alerta "sin novedad" a los … días<input type="number" min="1" id="c_sn" value="${c.diasSinNovedad}"></label>
+ <label class="f">Alerta "por vencer" con … días de anticipación<input type="number" min="0" id="c_av" value="${c.diasAviso}"></label>
+ <label class="f">Revisar suspendidas a los … días<input type="number" min="1" id="c_su" value="${c.diasSuspMax}"></label>
+ <label class="f full">Secciones (una por línea)<textarea id="c_s">${esc(c.secciones.join('\n'))}</textarea></label></div>
+ <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn primary" onclick="saveConfig()">Guardar configuración</button></div></div>
+ <div class="card"><h2>Cuenta</h2><p class="small">Sesión iniciada como <b>${esc(user&&user.email||'—')}</b>${user&&user.offline?' (sin conexión)':''}</p>
+ <div class="row"><button class="btn" onclick="logout()">Cerrar sesión</button></div>
+ <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+ <h2>Respaldos automáticos en la nube</h2><p class="small">Se guarda una copia por día automáticamente (últimos 60 días). Podés volver a cualquiera.</p>
+ <div id="snaps" class="small muted">Cargando…</div>
+ <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+ <h2>Respaldo propio</h2><p class="small">Además de la nube, conviene descargar un respaldo de vez en cuando y guardarlo en tu PC o pendrive.</p>
+ <p class="small">Último respaldo: <b>${c.ultimoRespaldo?fmt(c.ultimoRespaldo)+' '+c.ultimoRespaldo.slice(11,16):'nunca'}</b></p>
+ <div class="row"><button class="btn primary" onclick="exportJSON()">Exportar respaldo (.json)</button><button class="btn" onclick="$('fileImp').click()">Restaurar respaldo…</button></div>
+ <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+ <p class="small muted">${db.personal.length} personas · ${db.tareas.length} tareas · ${db.novPersonal.length} novedades de personal · ${Object.keys(db.presentismo).length} días de presentismo</p>
+ <div class="row"><button class="btn" onclick="cargarDemo()">Cargar datos de ejemplo</button><button class="btn danger" onclick="borrarTodo()">Borrar todos los datos</button></div></div></div>`}
+async function loadSnaps(){const e=$('snaps');if(!e)return;if(!user||user.offline){e.textContent='Disponible con conexión.';return}
+ const {data,error}=await sb.from('panel_respaldos').select('fecha').eq('user_id',user.id).order('fecha',{ascending:false}).limit(60);
+ if(!$('snaps'))return;if(error){e.textContent='No se pudieron cargar.';return}
+ e.innerHTML=data.length?`<div class="row">${data.map(r=>`<button class="btn sm" onclick="restoreSnap('${r.fecha}')">${fmt(r.fecha)}</button>`).join('')}</div>`:'Todavía no hay respaldos (se crean al guardar cambios).'}
+async function restoreSnap(f){if(!confirm('¿Volver a los datos del '+fmt(f)+'? Los datos actuales se reemplazan (antes se guarda un respaldo de hoy).'))return;
+ await snapshot(true);const {data,error}=await sb.from('panel_respaldos').select('datos').eq('user_id',user.id).eq('fecha',f).maybeSingle();
+ if(error||!data){toast('No se pudo restaurar');return}db=normalize(data.datos);save();render();toast('Datos restaurados al '+fmt(f))}
+function saveConfig(){const c=db.config;c.unidad=val('c_u');c.dependencia=val('c_d');c.jefe=val('c_j');c.diasSinNovedad=Math.max(1,+val('c_sn')||3);c.diasAviso=Math.max(0,+val('c_av')||0);c.diasSuspMax=Math.max(1,+val('c_su')||15);
+ const s=val('c_s').split('\n').map(x=>x.trim()).filter(Boolean);if(s.length)c.secciones=s;save();render();toast('Configuración guardada')}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
+function exportJSON(){db.config.ultimoRespaldo=new Date().toISOString().slice(0,10)+'T'+new Date().toTimeString().slice(0,5);save();dl(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}),`respaldo_novedades_${today()}.json`);render();toast('Respaldo exportado')}
+function importJSON(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tareas)||!Array.isArray(d.personal))throw 0;
+ if(!confirm(`Restaurar respaldo con ${d.personal.length} personas y ${d.tareas.length} tareas? Reemplaza los datos actuales.`))return;const b=defDB();db=Object.assign(b,d,{config:Object.assign(b.config,d.config||{})});save();render();toast('Respaldo restaurado')}catch(e){toast('El archivo no es un respaldo válido')}finally{inp.value=''}};r.readAsText(f)}
+function exportCSV(list,name){const h=['ID','Título','Detalle','Sección','Responsable','Origen','Canal','Referencia','Prioridad','Estado','Alta','Plazo','Última novedad','Cierre','Último reporte'];
+ const q=s=>'"'+String(s??'').replace(/"/g,'""').replace(/\n/g,' ')+'"';
+ const rows=list.map(x=>[x.id,x.titulo,x.detalle,x.seccion,pname(x.respId),x.origen,x.canal,x.ref,x.prioridad,x.estado,fmt(x.alta),fmt(x.plazo),fmt(x.ultNov),fmt(x.cierre),(x.hist[x.hist.length-1]||{}).t].map(q).join(';'));
+ dl(new Blob(['﻿'+h.join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),`${name}_${today()}.csv`)}
+function borrarTodo(){if(!confirm('¿Borrar TODOS los datos? Exportá un respaldo antes si lo necesitás.'))return;if(!confirm('Confirmá nuevamente: se borra todo.'))return;db=defDB();save();ui.view='tablero';render()}
+
+/* ============ DATOS DE EJEMPLO ============ */
+function cargarDemo(){if((db.tareas.length||db.personal.length)&&!confirm('Esto reemplaza los datos actuales por datos de ejemplo. ¿Continuar?'))return;
+ const cfg=db.config;db=defDB();db.config=Object.assign(db.config,cfg,{ultimoRespaldo:null});const t=today(),S=db.config.secciones,S0=S[0],S1=S[1]||S0,S2=S[2]||S0;
+ const ppl=[['Suboficial Ayudante','Ramírez','Jorge',S0,'Encargado de sección'],['Suboficial Auxiliar','Benítez','Carla',S0,'Redes y soporte'],['Cabo Principal','Acosta','Martín',S0,'Radiocomunicaciones'],['Cabo','Gómez','Lucía',S0,'Telefonía'],['Soldado Voluntario','Fernández','Iván',S0,'Soporte técnico'],['Suboficial Principal','Sosa','Raúl',S1,'Encargado de Meteorología'],['Cabo Principal','Leiva','Natalia',S1,'Observadora'],['Cabo','Duarte','Pablo',S1,'Observador'],['Soldado Voluntario','Romero','Ana',S1,'Auxiliar']];
+ const id={};ppl.forEach(([g,a,n,s,f])=>{const p={id:nid(),grado:g,apellido:a,nombre:n,seccion:s,funcion:f,obs:'',baja:false};db.personal.push(p);id[a]=p.id});
+ const mk=(tit,sec,resp,ori,can,pri,est,al,pl,un,notas,ci)=>{const x={id:nid(),titulo:tit,detalle:'',seccion:sec,respId:resp?id[resp]:null,origen:ori,canal:can,ref:'',prioridad:pri,estado:est,alta:addD(t,al),plazo:pl===null?null:addD(t,pl),ultNov:addD(t,un),cierre:ci===undefined?null:addD(t,ci),hist:[{f:addD(t,al),t:`Alta: ${ori} (${can})`,e:'A realizar'}]};(notas||[]).forEach(([o,txt,e])=>x.hist.push({f:addD(t,o),t:txt,e}));db.tareas.push(x)};
+ mk('Reparación enlace radio VHF torre de control',S0,'Acosta','Orden superior','GDE','Alta','En curso',-6,1,-1,[[-4,'Se detectó falla en cable coaxial','En curso'],[-1,'Cable reemplazado, falta prueba de enlace','En curso']]);
+ mk('Recambio de switch en edificio Jefatura',S0,'Benítez','Solicitud / pedido','Correo','Normal','En trámite',-15,10,-5,[[-5,'Pedido de material elevado','En trámite']]);
+ mk('Inventario anual de equipos informáticos',S0,'Ramírez','Orden propia','Verbal','Normal','A realizar',-3,20,-3);
+ mk('Informe meteorológico especial para ejercicio',S1,'Sosa','Orden superior','GDE','Urgente','A realizar',-1,0,-1);
+ mk('Calibración de anemómetro de pista',S1,'Leiva','Novedad de subalterno','WhatsApp','Alta','Suspendida',-20,null,-16,[[-16,'Suspendida: se espera repuesto','Suspendida']]);
+ mk('Alta de usuarios en red para personal nuevo',S0,'Fernández','Solicitud / pedido','Correo','Normal','Cumplida',-8,-2,-3,[[-3,'Usuarios creados y entregados','Cumplida']],-3);
+ mk('Revisión de UPS sala de servidores',S0,'Benítez','Orden propia','Verbal','Alta','Cumplida',-12,-5,-6,[[-6,'Baterías verificadas OK','Cumplida']],-6);
+ mk('Elevar pedido de repuestos de radio',S2,null,'Orden propia','GDE','Alta','En trámite',-10,-2,-2,[[-2,'Expediente en firma','En trámite']]);
+ mk('Responder nota de Grupo Base por telefonía',S2,null,'Orden superior','Correo','Normal','A realizar',-2,3,-2);
+ mk('Mantenimiento preventivo estación meteorológica automática',S1,'Duarte','Orden propia','Verbal','Normal','En curso',-9,5,-4,[[-4,'Limpieza de sensores realizada','En curso']]);
+ mk('Cableado de puesto de guardia',S0,'Gómez','Novedad de subalterno','Verbal','Baja','Cumplida',-25,-18,-20,[[-20,'Terminado','Cumplida']],-20);
+ mk('Capacitación en uso de radios portátiles',S0,'Ramírez','Orden propia','Verbal','Normal','Cumplida',-40,-30,-31,[[-31,'Dictada a 12 personas','Cumplida']],-31);
+ mk('Pronóstico extendido para actividad aérea del fin de semana',S1,'Romero','Solicitud / pedido','WhatsApp','Alta','En curso',0,2,0);
+ db.novPersonal.push({id:nid(),pid:id['Gómez'],tipo:'Licencia anual',desde:addD(t,-3),hasta:addD(t,7),ref:'',obs:'',alta:false});
+ db.novPersonal.push({id:nid(),pid:id['Duarte'],tipo:'Parte de enfermo',desde:addD(t,-4),hasta:addD(t,-1),ref:'Parte N.º (ejemplo)',obs:'',alta:false});
+ db.novPersonal.push({id:nid(),pid:id['Leiva'],tipo:'Comisión',desde:addD(t,1),hasta:addD(t,3),ref:'',obs:'',alta:false});
+ for(let i=-14;i<0;i++){const f=addD(t,i);if(isWE(f))continue;const pr=db.presentismo[f]={};db.personal.forEach(p=>{if(!novActiva(p.id,f))pr[p.id]='P'});if(i===-2)pr[id['Fernández']]='T';if(i===-6)pr[id['Romero']]='A'}
+ save();ui.view='tablero';render();toast('Datos de ejemplo cargados')}
+
+/* ============ MODAL / TEMA / ARRANQUE ============ */
+function modal(title,body,foot,wide){const m=$('modal');m.innerHTML=`<div class="mbox ${wide?'wide':''}"><div class="mh"><h3>${title}</h3><button class="btn ghost sm" onclick="closeM()" title="Cerrar">✕</button></div><div class="mb">${body}</div>${foot?`<div class="mf">${foot}</div>`:''}</div>`;m.classList.add('on')}
+function closeM(){const m=$('modal');m.classList.remove('on');m.innerHTML='';ui.parteFor=null}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classList.contains('on')){closeM();ui.parteFor=null}});
+function toggleTheme(){const d=document.documentElement;const n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('pn_theme',n)}catch(e){}}
+try{const th=localStorage.getItem('pn_theme');if(th)document.documentElement.dataset.theme=th}catch(e){}
+/* ============ INICIO DE SESIÓN Y ARRANQUE ============ */
+function showLogin(msg){$('hBtns').style.display='none';$('nav').innerHTML='';$('sync').innerHTML='';$('hTitle').textContent='Panel de Novedades';$('hSub').textContent='';
+ $('main').innerHTML=`<div class="card login"><h2>Ingresar</h2><div class="muted small">Panel de Novedades · acceso restringido</div>
+ <form onsubmit="doLogin();return false"><label class="f">Correo<input id="l_e" type="email" autocomplete="username" required></label>
+ <label class="f">Contraseña<input id="l_p" type="password" autocomplete="current-password" required></label>
+ <button class="btn primary" id="l_b">Ingresar</button><div class="err" id="l_err">${esc(msg||'')}</div></form></div>`;setTimeout(()=>$('l_e')?.focus(),50)}
+async function doLogin(){const b=$('l_b');b.disabled=true;b.textContent='Ingresando…';
+ const {data,error}=await sb.auth.signInWithPassword({email:val('l_e'),password:$('l_p').value});
+ if(error){b.disabled=false;b.textContent='Ingresar';$('l_err').textContent=/invalid/i.test(error.message)?'Correo o contraseña incorrectos':(navigator.onLine?'No se pudo ingresar: '+error.message:'Sin conexión a internet');return}
+ user=data.user;startApp()}
+async function logout(){if(dirty&&!confirm('Hay cambios que todavía no se subieron a la nube. Si cerrás sesión se pierden. ¿Cerrar igual?'))return;
+ try{localStorage.removeItem(cacheKey());localStorage.removeItem('pn_last_uid')}catch(e){}await sb.auth.signOut();location.reload()}
+async function startApp(){try{localStorage.setItem('pn_last_uid',JSON.stringify({id:user.id,email:user.email}))}catch(e){}
+ $('hBtns').style.display='';db=defDB();remoteVer=0;dirty=false;
+ try{const c=JSON.parse(localStorage.getItem(cacheKey())||'null');if(c){db=normalize(c.db);remoteVer=c.ver||0;dirty=!!c.dirty}}catch(e){}
+ render();await pull()}
+async function boot(){
+ if(typeof SUPABASE_URL==='undefined'||!SUPABASE_URL||/PEGAR/.test(SUPABASE_URL)||!window.supabase){$('main').innerHTML='<div class="card login"><h2>Falta configurar</h2><p class="small">Completá <b>config.js</b> con la URL y la clave de tu proyecto de Supabase (ver la guía).</p></div>';$('hBtns').style.display='none';return}
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ let session=null;try{session=(await sb.auth.getSession()).data.session}catch(e){}
+ if(session){user=session.user;return startApp()}
+ const last=JSON.parse(localStorage.getItem('pn_last_uid')||'null');
+ if(!navigator.onLine&&last){user={id:last.id,email:last.email,offline:true};return startApp()}
+ showLogin()}
+window.addEventListener('online',async()=>{if(!sb)return;if(user&&user.offline){const s=(await sb.auth.getSession()).data.session;if(s&&s.user.id===user.id){user=s.user;pull()}else showLogin('Volvió la conexión: ingresá de nuevo para subir los cambios.')}else if(user)syncNow()});
+window.addEventListener('offline',()=>{if(user)setSync('off')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user&&!pushing)pull()});
+setInterval(()=>{if(user&&document.visibilityState==='visible'&&!dirty&&!pushing&&!$('modal').classList.contains('on'))pull()},60*1000);
+let _day=today();setInterval(()=>{if(user&&(today()!==_day||ui.view==='tablero')){_day=today();if(!$('modal').classList.contains('on'))render()}},5*60*1000);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+boot();
+</script>
+</body>
+</html>
