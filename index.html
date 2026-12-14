@@ -193,7 +193,9 @@ const CERRADOS=['Cumplida','Cancelada'];
 const ORIGENES=['Orden propia','Orden superior','Solicitud / pedido','Novedad de subalterno'];
 const CANALES=['Verbal','Correo','WhatsApp','GDE','Teléfono','Otro'];
 const PRIORIDADES=['Baja','Normal','Alta','Urgente'];
-const TIPOS_NOV=[{t:'Licencia anual',c:'L'},{t:'Licencia especial',c:'LE'},{t:'Parte de enfermo',c:'E'},{t:'Comisión',c:'C'},{t:'Franco / compensatorio',c:'F'},{t:'Curso',c:'CU'},{t:'Otro',c:'O'}];
+const TIPOS_NOV=[{t:'Licencia anual reglamentaria',c:'L'},{t:'Licencia por enfermedad',c:'LM',med:1},{t:'Parte de enfermo',c:'E',med:1},{t:'Autorizado por superior',c:'AS',hs:1,aut:1},{t:'Comisión',c:'C',lugar:1},{t:'Licencia especial',c:'LE'},{t:'Franco / compensatorio',c:'F'},{t:'Curso',c:'CU',lugar:1},{t:'Otro',c:'O',hs:1}];
+const TN=t=>TIPOS_NOV.find(x=>x.t===t)||{};const esMed=t=>!!TN(t).med;
+const novDet=n=>[n.parcial?`${n.horaDesde}–${n.horaHasta} h`:'',n.lugar||'',n.autorizo?'Autorizó: '+n.autorizo:''].filter(Boolean).join(' · ');
 const PRES={P:'Presente',T:'Llegó tarde',A:'Ausente sin aviso'};
 const GRADOS=['Soldado Voluntario','Cabo','Cabo Principal','Suboficial Auxiliar','Suboficial Ayudante','Suboficial Principal','Suboficial Mayor','Alférez','Teniente','Primer Teniente','Capitán','Personal Civil'];
 const LVL={crit:{n:'CRÍTICO',o:0},serious:{n:'URGENTE',o:1},warn:{n:'ATENCIÓN',o:2},info:{n:'INFO',o:3}};
@@ -201,7 +203,7 @@ const VIEWS=[['tablero','Tablero'],['tareas','Tareas y novedades'],['personal','
 
 /* ============ DATOS ============ */
 function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],ultimoRespaldo:null,horaIni:'08:30',horaFin:'14:30',tolerancia:10,feriados:[],baseLat:null,baseLng:null,radio:1000,validarUbic:true,tiposTurno:[{id:1,sigla:'G',nombre:'Guardia 24 h',inicio:'08:30',fin:'08:30'}]},personal:[],tareas:[],novPersonal:[],presentismo:{},turnos:[],seq:1}}
-function normalize(d){const b=defDB();d=d||{};return Object.assign(b,d,{config:Object.assign(b.config,d.config||{})})}
+function normalize(d){const b=defDB();d=d||{};(d.novPersonal||[]).forEach(n=>{if(n.tipo==='Licencia anual')n.tipo='Licencia anual reglamentaria'});return Object.assign(b,d,{config:Object.assign(b.config,d.config||{})})}
 let db=defDB();
 /* ---- Sincronización con Supabase ---- */
 let sb=null,user=null,remoteVer=0,dirty=false,editSeq=0,pushing=false,pushT=null,lastSnap=0,syncSt='';
@@ -276,13 +278,19 @@ function setCierre(x,f){if(CERRADOS.includes(x.estado)){if(!x.cierre)x.cierre=f}
 const plural=(n,s,p)=>n+' '+(n===1?s:(p||s+'s'));
 
 /* ============ PERSONAL: ESTADO DEL DÍA ============ */
-function novActiva(pid,f){return db.novPersonal.find(n=>n.pid==pid&&n.desde<=f&&((!n.hasta)||n.hasta>=f||(n.tipo==='Parte de enfermo'&&!n.alta&&f<=today())))}
+function novActiva(pid,f){return db.novPersonal.find(n=>n.pid==pid&&!n.parcial&&n.desde<=f&&((!n.hasta)||n.hasta>=f||(esMed(n.tipo)&&!n.alta&&f<=today())))}
+function novParcial(pid,f){return db.novPersonal.find(n=>n.pid==pid&&n.parcial&&n.desde===f)}
+const minDe=h=>{const[a,b]=String(h||'0:0').split(':').map(Number);return a*60+b};
 function estadoPersona(pid,f){const n=novActiva(pid,f);if(n)return{c:codeTipo(n.tipo),t:n.tipo,auto:true,n};
  const tt=turnosDe(pid,f);if(tt.some(t=>t.kind==='descanso'))return{c:'D',t:'Descanso por turno',auto:true};
  const r=(db.presentismo[f]||{})[pid];if(r)return{c:r,t:PRES[r],auto:false};
  if(tt.some(t=>t.kind==='turno'))return{c:'G',t:'De turno',auto:true};
+ const np=novParcial(pid,f),npTxt=np?` · ${np.tipo.toLowerCase()} ${np.horaDesde}–${np.horaHasta}`:'';
  const fi=regsDia(pid,f).filter(x=>x.tipo==='presencial').sort((a,b)=>a.entrada.localeCompare(b.entrada))[0];
- if(fi){const W=ventanaNormal(f);const late=!!W&&+new Date(fi.entrada)>W[0]+(db.config.tolerancia??10)*6e4;return{c:late?'T':'P',g:late?'Llegó tarde':'Presente',t:(late?'Llegó tarde':'Presente')+' · fichó '+hhmm(fi.entrada),auto:false,fich:true}}
+ if(fi){const W=ventanaNormal(f);const tol=(db.config.tolerancia??10);const d=new Date(fi.entrada),em=d.getHours()*60+d.getMinutes();
+  let late=!!W&&+d>W[0]+tol*6e4;if(late&&np&&em<=minDe(np.horaHasta)+tol)late=false;
+  return{c:late?'T':'P',g:late?'Llegó tarde':'Presente',t:(late?'Llegó tarde':'Presente')+' · fichó '+hhmm(fi.entrada)+npTxt,auto:false,fich:true}}
+ if(np)return{c:codeTipo(np.tipo),g:np.tipo,t:np.tipo+' '+np.horaDesde+'–'+np.horaHasta,auto:true,n:np};
  return null}
 
 /* ============ ALERTAS ============ */
@@ -297,7 +305,8 @@ function alertas(){const t=today(),c=db.config,out=[];
   if(x.prioridad==='Urgente'&&x.estado==='A realizar')out.push({l:'serious',k:'urg',msg:'Urgente sin iniciar',tid:x.id});
  });
  db.novPersonal.forEach(n=>{const p=P(n.pid);if(!p||p.baja)return;
-  if(n.tipo==='Parte de enfermo'&&!n.alta&&n.hasta&&n.hasta<t)out.push({l:'crit',k:'pe',msg:`Parte de enfermo vencido el ${fmt(n.hasta)} sin alta registrada`,pid:n.pid,nid:n.id});
+  if(n.parcial){if(n.desde===t||n.desde===addD(t,1))out.push({l:'info',k:'ini',msg:`${n.tipo} ${n.desde===t?'hoy':'mañana'} de ${n.horaDesde} a ${n.horaHasta}`,pid:n.pid,nid:n.id});return}
+  if(esMed(n.tipo)&&!n.alta&&n.hasta&&n.hasta<t)out.push({l:'crit',k:'pe',msg:`${n.tipo}: venció el ${fmt(n.hasta)} sin alta registrada`,pid:n.pid,nid:n.id});
   else if(n.hasta&&n.desde<=t&&(n.hasta===t||n.hasta===addD(t,1)))out.push({l:'info',k:'fin',msg:`${n.tipo} finaliza ${n.hasta===t?'hoy':'mañana'}`,pid:n.pid,nid:n.id});
   if(n.desde===addD(t,1))out.push({l:'info',k:'ini',msg:`Inicia ${n.tipo.toLowerCase()} mañana`,pid:n.pid,nid:n.id});
  });
@@ -486,7 +495,7 @@ function saveParte(sel){const t=today();let n=0;
  save();closeM();render();toast(n?`Parte guardado: ${plural(n,'tarea actualizada','tareas actualizadas')}`:'Sin cambios')}
 
 /* ============ PERSONAL ============ */
-function estadoNov(n){const t=today();if(n.tipo==='Parte de enfermo'&&!n.alta&&n.hasta&&n.hasta<t)return{l:'crit',t:'Vencido sin alta'};if(n.desde>t)return{l:'info',t:'Próxima'};if(n.tipo==='Parte de enfermo'&&n.alta)return{l:'good',t:'Con alta'};if(!n.hasta||n.hasta>=t)return{l:'serious',t:'Vigente'};return{l:'none',t:'Finalizada'}}
+function estadoNov(n){const t=today();if(n.parcial)return n.desde>t?{l:'info',t:'Próxima'}:n.desde===t?{l:'serious',t:'Hoy'}:{l:'none',t:'Finalizada'};if(esMed(n.tipo)&&!n.alta&&n.hasta&&n.hasta<t)return{l:'crit',t:'Vencido sin alta'};if(n.desde>t)return{l:'info',t:'Próxima'};if(esMed(n.tipo)&&n.alta)return{l:'good',t:'Con alta'};if(!n.hasta||n.hasta>=t)return{l:'serious',t:'Vigente'};return{l:'none',t:'Finalizada'}}
 function rPersonal(){const t=today();const act=db.personal.slice().sort((a,b)=>(a.baja-b.baja)||a.seccion.localeCompare(b.seccion)||a.apellido.localeCompare(b.apellido));
  let nov=db.novPersonal.slice().sort((a,b)=>b.desde.localeCompare(a.desde));
  if(ui.nf==='vigentes')nov=nov.filter(n=>{const e=estadoNov(n);return e.t==='Vigente'||e.t==='Próxima'||e.l==='crit'});
@@ -494,7 +503,7 @@ function rPersonal(){const t=today();const act=db.personal.slice().sort((a,b)=>(
  ${act.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Sección / función</th><th>Hoy</th><th>Tareas abiertas</th></tr></thead><tbody>${act.map(p=>{const e=estadoPersona(p.id,t);const na=db.tareas.filter(x=>x.respId===p.id&&!CERRADOS.includes(x.estado)).length;
  return`<tr class="click" onclick="openPersona(${p.id})" style="${p.baja?'opacity:.5':''}"><td><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b>${p.nombre?', '+esc(p.nombre):''}${p.baja?' <span class="pill">Baja</span>':''}</td><td class="small">${esc(p.seccion)}<div class="muted">${esc(p.funcion||'')}</div></td><td class="small">${e?esc(e.t):'<span class="muted">Sin cargar</span>'}</td><td>${na}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Todavía no cargaste personal</div>'}</div>
  <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Novedades de personal</h2><select onchange="ui.nf=this.value;render()">${opts([{v:'vigentes',l:'Vigentes, próximas y vencidas'},{v:'todas',l:'Todas'}],ui.nf)}</select><div class="spacer"></div><button class="btn primary sm" onclick="openNovForm()">＋ Novedad</button></div>
- ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}</td><td class="small">${fmt(n.desde)}</td><td class="small">${fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
+ ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}${novDet(n)?`<div class="muted">${esc(novDet(n))}</div>`:''}</td><td class="small">${fmt(n.desde)}</td><td class="small">${n.parcial?'—':fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
 function openPersona(id,y){y=y||pd(today()).getFullYear();const p=id?P(id):{grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',obs:'',baja:false};
  const nov=id?db.novPersonal.filter(n=>n.pid===id).sort((a,b)=>b.desde.localeCompare(a.desde)):[];const ts=id?db.tareas.filter(x=>x.respId===id&&!CERRADOS.includes(x.estado)):[];
  modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+pinHTML(id)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
@@ -504,7 +513,7 @@ function openPersona(id,y){y=y||pd(today()).getFullYear();const p=id?P(id):{grad
  <label class="f full">Observaciones<textarea id="p_ob">${esc(p.obs||'')}</textarea></label>
  <label class="full row small"><input type="checkbox" id="p_bj" ${p.baja?'checked':''}> Ya no está a mi cargo (pase, baja). Se conserva el historial.</label></div>${id?'</details>':''}
  ${id?`<h2 style="font-size:14px;margin-top:16px">Tareas abiertas (${ts.length})</h2>${ts.map(x=>`<div class="small"><a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a> · ${x.estado} · plazo ${fmt(x.plazo)}</div>`).join('')||'<div class="muted small">Ninguna</div>'}
- <h2 style="font-size:14px;margin-top:14px">Novedades de personal</h2>${nov.map(n=>`<div class="small"><a href="#" onclick="openNovForm(${n.id});return false">${esc(n.tipo)}</a> · ${fmt(n.desde)} al ${fmt(n.hasta)} · ${estadoNov(n).t}</div>`).join('')||'<div class="muted small">Ninguna</div>'}`:''}`,
+ <h2 style="font-size:14px;margin-top:14px">Novedades de personal</h2>${nov.map(n=>`<div class="small"><a href="#" onclick="openNovForm(${n.id});return false">${esc(n.tipo)}</a> · ${n.parcial?fmt(n.desde)+' '+n.horaDesde+'–'+n.horaHasta:fmt(n.desde)+' al '+fmt(n.hasta)}${n.lugar?' · '+esc(n.lugar):''} · ${estadoNov(n).t}</div>`).join('')||'<div class="muted small">Ninguna</div>'}`:''}`,
  `${id?`<button class="btn danger" onclick="delPersona(${id})">Eliminar</button><button class="btn" onclick="closeM();openNovForm(null,{pid:${id}})">＋ Novedad</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="savePersona(${id||0})">Guardar</button>`);
  setTimeout(()=>$('p_ap')&&!id&&$('p_gr').focus(),50)}
 function savePersona(id){const ap=val('p_ap');if(!ap){toast('Falta el apellido');return}
@@ -514,21 +523,34 @@ function delPersona(id){const used=db.tareas.some(x=>x.respId===id)||db.novPerso
  if(used){alertBox('Esta persona tiene tareas o novedades registradas. Para no perder el historial, marcá "Ya no está a mi cargo" en lugar de eliminarla.');return}
  if(!confirm('¿Eliminar a '+pname(id)+'?'))return;db.personal=db.personal.filter(p=>p.id!==id);save();closeM();render()}
 function alertBox(m){toast(m)}
-function openNovForm(id,pre){const n=id?db.novPersonal.find(x=>x.id===id):Object.assign({pid:'',tipo:'Licencia anual',desde:today(),hasta:'',ref:'',obs:'',alta:false},pre||{});
+function openNovForm(id,pre){const n=id?db.novPersonal.find(x=>x.id===id):Object.assign({pid:'',tipo:'Licencia anual reglamentaria',desde:today(),hasta:'',ref:'',obs:'',alta:false,parcial:false,horaDesde:'',horaHasta:'',lugar:'',autorizo:''},pre||{});
  if(!db.personal.length){toast('Primero cargá tu personal');return}
  modal(id?'Novedad de personal':'Nueva novedad de personal',`<div class="form">
  <label class="f full">Personal *<select id="v_p">${personOpts(n.pid,'— Elegir —')}</select></label>
- <label class="f">Tipo<select id="v_t" onchange="$('v_altaw').style.display=this.value==='Parte de enfermo'?'flex':'none'">${opts(TIPOS_NOV.map(x=>x.t),n.tipo)}</select></label>
+ <label class="f">Tipo<select id="v_t" onchange="novFormVis()">${opts(TIPOS_NOV.map(x=>x.t),n.tipo)}</select></label>
  <label class="f">Referencia (N.º de parte, GDE, OD…)<input id="v_r" value="${esc(n.ref)}"></label>
- <label class="f">Desde *<input type="date" id="v_d" value="${n.desde||''}"></label>
- <label class="f">Hasta (inclusive)<input type="date" id="v_h" value="${n.hasta||''}"></label>
- <label class="f full">Observaciones<textarea id="v_o">${esc(n.obs)}</textarea></label>
- <label class="full row small" id="v_altaw" style="display:${n.tipo==='Parte de enfermo'?'flex':'none'}"><input type="checkbox" id="v_a" ${n.alta?'checked':''}> Tiene el alta médica (se reintegró)</label></div>
- <p class="muted small">Mientras esté vigente, el presentismo de esa persona se completa solo con esta novedad. Un parte de enfermo sin alta sigue contando como ausencia y genera alerta al vencer.</p>`,
- `${id?`<button class="btn danger" onclick="delNov(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveNov(${id||0})">Guardar</button>`)}
-function saveNov(id){const pid=val('v_p'),desde=val('v_d');if(!pid||!desde){toast('Completá personal y fecha desde');return}
- let hasta=val('v_h')||null;if(hasta&&hasta<desde){toast('La fecha "hasta" es anterior a "desde"');return}
- const d={pid:Number(pid),tipo:val('v_t'),desde,hasta,ref:val('v_r'),obs:val('v_o'),alta:$('v_a').checked&&val('v_t')==='Parte de enfermo'};
+ <label class="full row small" id="v_parw"><input type="checkbox" id="v_par" ${n.parcial?'checked':''} onchange="novFormVis()"> Solo por unas horas (no el día completo)</label>
+ <label class="f"><span id="v_dl">Desde *</span><input type="date" id="v_d" value="${n.desde||''}"></label>
+ <label class="f" id="v_hw">Hasta (inclusive)<input type="date" id="v_h" value="${n.hasta||''}"></label>
+ <label class="f" id="v_hdw">Desde la hora<input type="time" id="v_hd" value="${n.horaDesde||''}"></label>
+ <label class="f" id="v_hhw">Hasta la hora<input type="time" id="v_hh" value="${n.horaHasta||''}"></label>
+ <label class="f full" id="v_lugw">Destino / lugar<input id="v_lug" value="${esc(n.lugar||'')}" placeholder="Ej.: BAM Mar del Plata · Curso de radares"></label>
+ <label class="f full" id="v_autw">Autorizado por (superior)<input id="v_aut" value="${esc(n.autorizo||'')}" placeholder="Grado y apellido"></label>
+ <label class="f full">Observaciones / motivo<textarea id="v_o" placeholder="Para trámites: motivo breve. Para partes: sin diagnóstico.">${esc(n.obs)}</textarea></label>
+ <label class="full row small" id="v_altaw"><input type="checkbox" id="v_a" ${n.alta?'checked':''}> Tiene el alta médica (se reintegró)</label></div>
+ <p class="muted small" id="v_help"></p>`,
+ `${id?`<button class="btn danger" onclick="delNov(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveNov(${id||0})">Guardar</button>`);novFormVis()}
+function novFormVis(){const tp=TN(val('v_t'));const sh=(id,on)=>{const e=$(id);if(e)e.style.display=on?'':'none'};
+ if(!tp.hs)$('v_par').checked=false;const par=$('v_par').checked;
+ sh('v_parw',!!tp.hs);sh('v_hw',!par);sh('v_hdw',par);sh('v_hhw',par);sh('v_lugw',!!tp.lugar);sh('v_autw',!!tp.aut);sh('v_altaw',!!tp.med&&!par);
+ $('v_dl').textContent=par?'Fecha *':'Desde *';
+ $('v_help').textContent=par?'Ese día la persona figura presente si fichó; si llega tarde dentro del horario autorizado, no se marca como tarde.':
+  tp.med?'Mientras esté vigente, el presentismo se completa solo. Si vence la fecha "hasta" sin alta, sigue contando como ausencia y genera alerta.':
+  tp.t==='Comisión'?'Durante la comisión el presentismo se completa solo con C. Los días de comisión se cuentan aparte en Horas.':'Mientras esté vigente, el presentismo de esa persona se completa solo con esta novedad.'}
+function saveNov(id){const pid=val('v_p'),desde=val('v_d'),tipo=val('v_t'),tp=TN(tipo);if(!pid||!desde){toast('Completá personal y fecha');return}
+ const par=!!tp.hs&&$('v_par').checked;let hasta=par?desde:(val('v_h')||null);if(hasta&&hasta<desde){toast('La fecha "hasta" es anterior a "desde"');return}
+ const hd=val('v_hd'),hh=val('v_hh');if(par&&(!hd||!hh||hh<=hd)){toast('Indicá desde y hasta qué hora (la de fin posterior a la de inicio)');return}
+ const d={pid:Number(pid),tipo,desde,hasta,ref:val('v_r'),obs:val('v_o'),alta:!!tp.med&&!par&&$('v_a').checked,parcial:par,horaDesde:par?hd:'',horaHasta:par?hh:'',lugar:tp.lugar?val('v_lug'):'',autorizo:tp.aut?val('v_aut'):''};
  if(d.alta&&(!d.hasta||d.hasta>today()))d.hasta=d.hasta&&d.hasta<today()?d.hasta:today();
  if(id)Object.assign(db.novPersonal.find(x=>x.id===id),d);else db.novPersonal.push(Object.assign({id:nid()},d));save();closeM();render();toast('Novedad de personal guardada')}
 function delNov(id){if(!confirm('¿Eliminar esta novedad de personal?'))return;db.novPersonal=db.novPersonal.filter(x=>x.id!==id);save();closeM();render()}
@@ -586,7 +608,7 @@ function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes
  <div><h3>Cumplidas por responsable</h3>${barsH(countBy(cump,x=>pshort(x.respId)))}</div><div><h3>Evolución de tareas cumplidas</h3>${barsV(serieCumplidas(diff(R[0],R[1])>40?[pd(R[0]).getFullYear()+'-01-01',pd(R[0]).getFullYear()+'-12-31']:R,cump))}</div></section>
  <section><h3>Tareas cumplidas (${cump.length})</h3>${cump.length?`<table class="small"><thead><tr><th>Cierre</th><th>Tarea</th><th>Sección</th><th>Responsable</th><th>Origen</th><th>Plazo</th></tr></thead><tbody>${cump.map(x=>`<tr><td>${fmt(x.cierre)}</td><td>${esc(x.titulo)}</td><td>${esc(x.seccion)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.origen)}</td><td>${fmt(x.plazo)}${x.plazo?(x.cierre<=x.plazo?' ✔':' ✖'):''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
  <section><h3>Tareas pendientes al cierre del período (${pend.length})</h3>${pend.length?`<table class="small"><thead><tr><th>Tarea</th><th>Responsable</th><th>Estado</th><th>Plazo</th><th>Situación</th></tr></thead><tbody>${pend.map(x=>`<tr><td>${esc(x.titulo)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.estado)}</td><td>${fmt(x.plazo)}</td><td>${lvTag(nivelTarea(x,al))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
- <section><h3>Novedades de personal (${novP.length})</h3>${novP.length?`<table class="small"><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Referencia</th></tr></thead><tbody>${novP.map(n=>`<tr><td>${esc(pname(n.pid))}</td><td>${esc(n.tipo)}</td><td>${fmt(n.desde)}</td><td>${fmt(n.hasta)}</td><td>${esc(n.ref||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin novedades</div>'}</section>
+ <section><h3>Novedades de personal (${novP.length})</h3>${novP.length?`<table class="small"><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Detalle</th><th>Referencia</th></tr></thead><tbody>${novP.map(n=>`<tr><td>${esc(pname(n.pid))}</td><td>${esc(n.tipo)}</td><td>${fmt(n.desde)}</td><td>${n.parcial?'—':fmt(n.hasta)}</td><td>${esc(novDet(n))}</td><td>${esc(n.ref||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin novedades</div>'}</section>
  <section><h3>Horas trabajadas</h3>${pers.filter(p=>!p.baja).length?`<table class="small"><thead><tr><th>Personal</th><th>Días en la unidad</th><th>Normales</th><th>Extra presencial</th><th>Desde casa</th><th>Turnos</th><th>Total</th></tr></thead><tbody>${pers.filter(p=>!p.baja).map(p=>{const h=sumHoras(p.id,R[0],R[1]);return`<tr><td>${esc(pname(p.id))}</td><td>${h.dias}</td><td>${hfmt(h.normal)}</td><td>${hfmt(h.extra)}</td><td>${hfmt(h.remoto)}</td><td>${h.turnos?h.turnos+' · '+hfmt(h.turno):'—'}</td><td><b>${hfmt(h.total)}</b></td></tr>`}).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
  <section><h3>Presentismo (${diasH.length} días hábiles)</h3>${resP.length?`<table class="small"><thead><tr><th>Personal</th><th>Presente</th><th>Tarde</th><th>Ausente s/aviso</th><th>Con novedad</th><th>Sin dato</th></tr></thead><tbody>${resP.map(({p,k})=>`<tr><td>${esc(pname(p.id))}</td><td>${k.P}</td><td>${k.T}</td><td>${k.A}</td><td>${k.N}</td><td>${k.S}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
  <section><h3>Observaciones</h3><textarea placeholder="Escribí aquí observaciones para el informe (se imprimen)"></textarea></section></div>`}
@@ -777,16 +799,17 @@ function rHorasDia(){const f=ui.h.f||today(),d=pd(f);const act=personalActivo(ui
  <tfoot><tr><th colspan="4">Total</th><th>${hfmt(T.normal)}</th><th>${hfmt(T.extra)}</th><th>${hfmt(T.remoto)}</th><th>${hfmt(T.turno)}</th></tr></tfoot></table></div></div>`}
 function mesRango(){const m=ui.h.mes||today().slice(0,7);const[y,mo]=m.split('-').map(Number);return[m,ds(new Date(y,mo-1,1)),ds(new Date(y,mo,0))]}
 function rHorasMes(){const[m,a,b]=mesRango();const act=personalActivo(ui.h.sec);
- const rows=act.map(p=>{const t=sumHoras(p.id,a,b);const asig=(db.turnos||[]).filter(x=>x.pid===p.id&&x.kind==='turno'&&x.fecha>=a&&x.fecha<=b).length;return{p,t,asig}});
+ const fin=b<today()?b:today();const dh=a<=fin?eachDay(a,fin).filter(esHabil):[];
+ const rows=act.map(p=>{const t=sumHoras(p.id,a,b);const asig=(db.turnos||[]).filter(x=>x.pid===p.id&&x.kind==='turno'&&x.fecha>=a&&x.fecha<=b).length;let com=0,aus=0;dh.forEach(f=>{const n=novActiva(p.id,f);if(n){if(n.tipo==='Comisión')com++;else aus++}});return{p,t,asig,com,aus}});
  ui.h._mes=rows;const S=k=>rows.reduce((s,r)=>s+r.t[k],0);
  return`<div class="card"><div class="row" style="margin-bottom:10px"><b>Mes</b><input type="month" value="${m}" onchange="ui.h.mes=this.value||null;render()"><div class="spacer"></div><button class="btn sm" onclick="exportHorasCSV()">Exportar CSV</button></div>
- <div class="tw"><table><thead><tr><th>Personal</th><th>Días en la unidad</th><th>Normales</th><th>Extra presencial</th><th>Desde casa</th><th>Turnos</th><th>Descansos tomados</th><th>Saldo de descansos</th><th>Total</th></tr></thead><tbody>
- ${rows.map(({p,t,asig})=>{const sd=saldoDesc(p.id);return`<tr class="click" onclick="openPersona(${p.id})"><td><b>${esc(pshort(p.id))}</b>${t.sinSalida?` <span class="lv small"><span class="dot d-warn"></span>${t.sinSalida} sin salida</span>`:''}</td><td>${t.dias}</td><td>${hfmt(t.normal)}</td><td>${hfmt(t.extra)}</td><td>${hfmt(t.remoto)}</td><td>${asig?asig+' · '+hfmt(t.turno):'—'}</td><td>${t.descansos||'—'}</td><td>${sd?`<b>${sd}</b>`:'0'}</td><td><b>${hfmt(t.total)}</b></td></tr>`}).join('')}</tbody>
- <tfoot><tr><th>Total</th><th></th><th>${hfmt(S('normal'))}</th><th>${hfmt(S('extra'))}</th><th>${hfmt(S('remoto'))}</th><th>${hfmt(S('turno'))}</th><th></th><th></th><th>${hfmt(S('total'))}</th></tr></tfoot></table></div>
+ <div class="tw"><table><thead><tr><th>Personal</th><th>Días en la unidad</th><th>Normales</th><th>Extra presencial</th><th>Desde casa</th><th>Turnos</th><th>Descansos tomados</th><th>Saldo de descansos</th><th>Días de comisión</th><th>Días con licencia o parte</th><th>Total</th></tr></thead><tbody>
+ ${rows.map(({p,t,asig,com,aus})=>{const sd=saldoDesc(p.id);return`<tr class="click" onclick="openPersona(${p.id})"><td><b>${esc(pshort(p.id))}</b>${t.sinSalida?` <span class="lv small"><span class="dot d-warn"></span>${t.sinSalida} sin salida</span>`:''}</td><td>${t.dias}</td><td>${hfmt(t.normal)}</td><td>${hfmt(t.extra)}</td><td>${hfmt(t.remoto)}</td><td>${asig?asig+' · '+hfmt(t.turno):'—'}</td><td>${t.descansos||'—'}</td><td>${sd?`<b>${sd}</b>`:'0'}</td><td>${com||'—'}</td><td>${aus||'—'}</td><td><b>${hfmt(t.total)}</b></td></tr>`}).join('')}</tbody>
+ <tfoot><tr><th>Total</th><th></th><th>${hfmt(S('normal'))}</th><th>${hfmt(S('extra'))}</th><th>${hfmt(S('remoto'))}</th><th>${hfmt(S('turno'))}</th><th></th><th></th><th>${rows.reduce((x,r)=>x+r.com,0)||''}</th><th>${rows.reduce((x,r)=>x+r.aus,0)||''}</th><th>${hfmt(S('total'))}</th></tr></tfoot></table></div>
  <p class="small muted">Normales: dentro del horario ${db.config.horaIni}–${db.config.horaFin} en días hábiles. Extra presencial: en la unidad fuera de ese horario o en días no hábiles (sin contar las horas de turno). Turnos: horas según el tipo de turno; solo se suman los turnos ya cumplidos. Saldo de descansos: turnos cumplidos menos descansos otorgados (histórico).</p></div>`}
 function exportHorasCSV(){const[m]=mesRango();const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
- const rows=(ui.h._mes||[]).map(({p,t,asig})=>[pname(p.id),p.seccion,t.dias,hnum(t.normal),hnum(t.extra),hnum(t.remoto),asig,hnum(t.turno),t.descansos,saldoDesc(p.id),hnum(t.total)].map(q).join(';'));
- dl(new Blob(['﻿'+['Personal','Sección','Días en la unidad','Horas normales','Horas extra presencial','Horas desde casa','Turnos','Horas de turno','Descansos tomados','Saldo de descansos','Total horas'].join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),`horas_${m}.csv`)}
+ const rows=(ui.h._mes||[]).map(({p,t,asig,com,aus})=>[pname(p.id),p.seccion,t.dias,hnum(t.normal),hnum(t.extra),hnum(t.remoto),asig,hnum(t.turno),t.descansos,saldoDesc(p.id),com,aus,hnum(t.total)].map(q).join(';'));
+ dl(new Blob(['﻿'+['Personal','Sección','Días en la unidad','Horas normales','Horas extra presencial','Horas desde casa','Turnos','Horas de turno','Descansos tomados','Saldo de descansos','Días de comisión','Días con licencia o parte','Total horas'].join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),`horas_${m}.csv`)}
 function rTurnos(){const[m,a,b]=mesRango();const days=eachDay(a,b);const act=personalActivo(ui.h.sec);const tps=tiposTurno();
  if(!ui.h.modo)ui.h.modo=tps.length?'t'+tps[0].id:'desc';
  const modos=[...tps.map(t=>({v:'t'+t.id,l:`${t.sigla} · ${t.nombre} (${t.inicio}–${t.fin})`})),{v:'desc',l:'D · Descanso por turno'},{v:'borrar',l:'Borrar'}];
@@ -942,7 +965,7 @@ function cargarDemo(){if((db.tareas.length||db.personal.length)&&!confirm('Esto 
  mk('Cableado de puesto de guardia',S0,'Gómez','Novedad de subalterno','Verbal','Baja','Cumplida',-25,-18,-20,[[-20,'Terminado','Cumplida']],-20);
  mk('Capacitación en uso de radios portátiles',S0,'Ramírez','Orden propia','Verbal','Normal','Cumplida',-40,-30,-31,[[-31,'Dictada a 12 personas','Cumplida']],-31);
  mk('Pronóstico extendido para actividad aérea del fin de semana',S1,'Romero','Solicitud / pedido','WhatsApp','Alta','En curso',0,2,0);
- db.novPersonal.push({id:nid(),pid:id['Gómez'],tipo:'Licencia anual',desde:addD(t,-3),hasta:addD(t,7),ref:'',obs:'',alta:false});
+ db.novPersonal.push({id:nid(),pid:id['Gómez'],tipo:'Licencia anual reglamentaria',desde:addD(t,-3),hasta:addD(t,7),ref:'',obs:'',alta:false});
  db.novPersonal.push({id:nid(),pid:id['Duarte'],tipo:'Parte de enfermo',desde:addD(t,-4),hasta:addD(t,-1),ref:'Parte N.º (ejemplo)',obs:'',alta:false});
  db.novPersonal.push({id:nid(),pid:id['Leiva'],tipo:'Comisión',desde:addD(t,1),hasta:addD(t,3),ref:'',obs:'',alta:false});
  for(let i=-14;i<0;i++){const f=addD(t,i);if(isWE(f))continue;const pr=db.presentismo[f]={};db.personal.forEach(p=>{if(!novActiva(p.id,f))pr[p.id]='P'});if(i===-2)pr[id['Fernández']]='T';if(i===-6)pr[id['Romero']]='A'}
