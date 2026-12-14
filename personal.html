@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b3a5c">
+<meta name="robots" content="noindex">
+<title>Registro de horas</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f3f4f6;--surface:#fff;--surface-2:#f7f8fa;--text:#191919;--text-2:#666;--border:#e2e4e8;--accent:#257de0;--good:#0aac23;--serious:#e8692f;--crit:#dc3c3d;--good-soft:#e6f6e9;--crit-soft:#fdecec;--info-soft:#e8f1fc}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f0f;--surface:#191919;--surface-2:#212121;--text:#efefef;--text-2:#9c9c9c;--border:#2f2f2f;--accent:#338ced;--good-soft:#16301b;--crit-soft:#3a1b1b;--info-soft:#16263a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);padding-bottom:40px}
+header{background:#1b3a5c;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1}
+header .who{font-size:13px;opacity:.85}
+main{max-width:520px;margin:0 auto;padding:14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text-2);margin-bottom:12px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.btn{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:11px 14px;border-radius:10px;cursor:pointer;width:100%}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.sm{width:auto;padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big .btn{padding:22px 8px;font-size:18px;font-weight:700;color:#fff;border:none}
+.in{background:var(--good)}.out{background:var(--serious)}
+.status{padding:12px 14px;border-radius:10px;margin-bottom:12px;font-size:15px}
+.status.dentro{background:var(--good-soft)}.status.fuera{background:var(--surface-2)}
+.msg{padding:10px 12px;border-radius:9px;margin-top:12px;font-size:14px;display:none}
+.msg.on{display:block}.msg.err{background:var(--crit-soft);color:var(--crit)}.msg.ok{background:var(--good-soft)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tot div{background:var(--surface-2);border-radius:9px;padding:10px}
+.tot b{display:block;font-size:22px}
+.tot span{font-size:12px;color:var(--text-2)}
+.reg{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px}
+.reg:last-child{border-bottom:none}
+.reg .t{font-size:12px;color:var(--text-2)}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:var(--info-soft);margin-left:4px}
+.muted{color:var(--text-2)}.small{font-size:13px}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--text)}
+.chk input{width:auto}
+.center{text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Registro de horas</h1><span class="who" id="who"></span></header>
+<main id="main"><div class="card center muted">Cargando…</div></main>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hhmm=iso=>{const d=new Date(iso);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtF=iso=>{const d=new Date(iso);return ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][d.getDay()]+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)};
+const hfmt=min=>{const t=Math.round(min);return Math.floor(t/60)+' h '+pad(t%60)};
+const K=new URLSearchParams(location.search).get('k');
+const LS='pn_personal_'+K;
+const ERR={pin:'PIN incorrecto.',bloqueado:'Demasiados intentos fallidos. Esperá 15 minutos y volvé a probar.',sin_pin:'No tenés acceso habilitado. Pedile un PIN a tu jefe.',
+ fuera:'Estás fuera de la unidad. El ingreso y la salida solo se registran dentro de la Base.',ubicacion:'No se pudo obtener tu ubicación. Activá la ubicación del celular y dale permiso a esta página.',
+ sin_config:'La ubicación de la Base todavía no está configurada. Avisale a tu jefe.',ya_adentro:'Ya tenés un ingreso registrado sin salida.',sin_entrada:'No hay un ingreso abierto para registrar la salida.',
+ fecha:'La fecha debe ser de hoy o de los últimos 31 días.',horas:'La hora de fin tiene que ser posterior a la de inicio.',desc:'Escribí brevemente qué hiciste.',
+ futuro:'No se pueden cargar horas que todavía no pasaron.',superpuesto:'Ese horario se superpone con otra carga tuya desde casa.',no_borrable:'Esa carga ya no se puede borrar. Pedile a tu jefe que la corrija.'};
+let sb,S={pid:null,pin:null,data:null};
+
+function msg(id,t,ok){const e=$(id);if(!e)return;e.className='msg on '+(ok?'ok':'err');e.textContent=t}
+async function boot(){
+ if(!K){$('main').innerHTML='<div class="card">Enlace incompleto. Pedile a tu jefe el enlace correcto.</div>';return}
+ if(typeof SUPABASE_URL==='undefined'||!window.supabase){$('main').innerHTML='<div class="card">La página no está configurada.</div>';return}
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false}});
+ try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&s.pid&&s.pin){S.pid=s.pid;S.pin=s.pin;if(await cargar(true))return}}catch(e){}
+ login()}
+async function login(m){S.pin=null;$('who').textContent='';
+ const {data,error}=await sb.rpc('pn_lista_personal',{p_jefe:K});
+ if(error){$('main').innerHTML='<div class="card">No se pudo conectar. Revisá tu conexión a internet y recargá la página.</div>';return}
+ let last=null;try{last=(JSON.parse(localStorage.getItem(LS+'_u')||'null'))}catch(e){}
+ $('main').innerHTML=`<div class="card"><h2>Ingresar</h2>
+ <form onsubmit="entrar();return false">
+ <label>Tu nombre<select id="l_p"><option value="">— Elegí —</option>${data.map(p=>`<option value="${p.persona_id}" ${p.persona_id===last?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label>
+ <label>PIN<input id="l_pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></label>
+ <label class="chk"><input type="checkbox" id="l_rec"> Recordarme en este celular</label>
+ <button class="btn primary">Ingresar</button><div class="msg" id="l_msg"></div></form></div>
+ <p class="small muted center">Solo vos debés conocer tu PIN. No lo compartas.</p>`;
+ if(m)msg('l_msg',m);}
+async function entrar(){const pid=+$('l_p').value,pin=$('l_pin').value.trim(),rec=$('l_rec').checked;if(!pid||!pin){msg('l_msg','Elegí tu nombre y escribí el PIN.');return}
+ S.pid=pid;S.pin=pin;try{localStorage.setItem(LS+'_u',JSON.stringify(pid))}catch(e){}
+ const ok=await cargar(false);if(ok&&rec){try{localStorage.setItem(LS,JSON.stringify({pid,pin}))}catch(e){}}}
+async function cargar(auto){const {data,error}=await sb.rpc('pn_estado',{p_jefe:K,p_persona:S.pid,p_pin:S.pin});
+ if(error||!data){if(auto)return false;msg('l_msg','No se pudo conectar. Revisá tu conexión.');return false}
+ if(!data.ok){if(auto){try{localStorage.removeItem(LS)}catch(e){}login(ERR[data.error]||data.error);return true}msg('l_msg',ERR[data.error]||data.error);return false}
+ S.data=data;render();return true}
+function totales(regs){const now=new Date();const m0=new Date(now.getFullYear(),now.getMonth(),1);let pres=0,rem=0;
+ regs.forEach(r=>{const e=new Date(r.entrada);if(e<m0)return;const s=r.salida?new Date(r.salida):(r.tipo==='presencial'&&ds(e)===ds(now)?now:null);if(!s)return;if(r.tipo==='remoto')rem+=(s-e)/6e4;else pres+=(s-e)/6e4});return{pres,rem}}
+function render(){const d=S.data;$('who').textContent=d.nombre;const ab=d.abierto;const tt=totales(d.registros);const hoy=ds(new Date());
+ const cfg=d.config||{};
+ $('main').innerHTML=`<div class="card"><h2>En la unidad</h2>
+ <div class="status ${ab?'dentro':'fuera'}">${ab?`Estás en la unidad desde las <b>${hhmm(ab.entrada)}</b>`:'No tenés un ingreso abierto.'}</div>
+ <div class="big"><button class="btn in" ${ab?'disabled':''} onclick="fichar('entrada',this)">INGRESO</button><button class="btn out" ${ab?'':'disabled'} onclick="fichar('salida',this)">SALIDA</button></div>
+ ${cfg.validar_ubicacion?'<p class="small muted" style="margin:10px 0 0">Se usa la ubicación del celular para verificar que estés en la Base.</p>':''}
+ <div class="msg" id="f_msg"></div></div>
+ <div class="card"><h2>Horas trabajadas desde casa</h2>
+ <label>Fecha<input type="date" id="r_f" value="${hoy}" max="${hoy}"></label>
+ <div class="row2"><label>Desde<input type="time" id="r_a"></label><label>Hasta<input type="time" id="r_b"></label></div>
+ <label>¿Qué hiciste?<textarea id="r_d" maxlength="500" placeholder="Ej.: Armé el informe de inventario de radios"></textarea></label>
+ <button class="btn primary" onclick="remoto(this)">Guardar horas</button><div class="msg" id="r_msg"></div></div>
+ <div class="card"><h2>Este mes</h2><div class="tot"><div><b>${hfmt(tt.pres)}</b><span>En la unidad</span></div><div><b>${hfmt(tt.rem)}</b><span>Desde casa</span></div></div>
+ <h2 style="margin-top:6px">Últimos registros</h2>${d.registros.length?d.registros.slice(0,25).map(r=>{const borr=r.tipo==='remoto'&&r.origen==='pin'&&(Date.now()-new Date(r.creado))<48*3600e3;
+  return`<div class="reg"><div><b>${fmtF(r.entrada)}</b> ${hhmm(r.entrada)} – ${r.salida?hhmm(r.salida):'…'}<span class="pill">${r.tipo==='remoto'?'Casa':'Unidad'}</span>${r.descripcion?`<div class="t">${esc(r.descripcion)}</div>`:''}</div>
+  <div>${r.salida?hfmt((new Date(r.salida)-new Date(r.entrada))/6e4):''}${borr?`<br><button class="btn sm" onclick="borrar(${r.id},this)">Borrar</button>`:''}</div></div>`}).join(''):'<p class="muted small">Sin registros todavía.</p>'}</div>
+ <button class="btn" onclick="salir()">Salir</button>`}
+function ubicacion(){return new Promise(res=>{if(!navigator.geolocation)return res(null);
+ navigator.geolocation.getCurrentPosition(p=>res(p.coords),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+async function fichar(acc,b){const t=b.textContent;b.disabled=true;
+ let c=null;if(S.data.config&&S.data.config.validar_ubicacion){b.textContent='Ubicando…';c=await ubicacion();if(!c){b.disabled=false;b.textContent=t;msg('f_msg',ERR.ubicacion);return}}
+ b.textContent='Registrando…';
+ const {data,error}=await sb.rpc('pn_fichar',{p_jefe:K,p_persona:S.pid,p_pin:S.pin,p_accion:acc,p_lat:c?c.latitude:null,p_lng:c?c.longitude:null,p_precision:c?c.accuracy:null});
+ b.disabled=false;b.textContent=t;
+ if(error||!data){msg('f_msg','No se pudo conectar. Probá de nuevo.');return}
+ if(!data.ok){msg('f_msg',(ERR[data.error]||data.error)+(data.dist?` (estás a ${data.dist>=1000?(data.dist/1000).toFixed(1)+' km':data.dist+' m'})`:''));return}
+ await cargar(false);msg('f_msg',(acc==='entrada'?'Ingreso':'Salida')+' registrado a las '+hhmm(data.hora),true)}
+async function remoto(b){const f=$('r_f').value,a=$('r_a').value,h=$('r_b').value,d=$('r_d').value.trim();
+ if(!f||!a||!h){msg('r_msg','Completá fecha, desde y hasta.');return}
+ b.disabled=true;const {data,error}=await sb.rpc('pn_cargar_remoto',{p_jefe:K,p_persona:S.pid,p_pin:S.pin,p_fecha:f,p_desde:a,p_hasta:h,p_desc:d});b.disabled=false;
+ if(error||!data){msg('r_msg','No se pudo conectar. Probá de nuevo.');return}
+ if(!data.ok){msg('r_msg',ERR[data.error]||data.error);return}
+ await cargar(false);msg('r_msg','Horas guardadas.',true)}
+async function borrar(id,b){if(!confirm('¿Borrar esta carga?'))return;b.disabled=true;
+ const {data}=await sb.rpc('pn_borrar_remoto',{p_jefe:K,p_persona:S.pid,p_pin:S.pin,p_id:id});
+ if(data&&!data.ok){alert(ERR[data.error]||'No se pudo borrar');b.disabled=false;return}await cargar(false)}
+function salir(){try{localStorage.removeItem(LS)}catch(e){}S={pid:null,pin:null,data:null};login()}
+boot();
+</script>
+</body>
+</html>

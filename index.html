@@ -197,10 +197,10 @@ const TIPOS_NOV=[{t:'Licencia anual',c:'L'},{t:'Licencia especial',c:'LE'},{t:'P
 const PRES={P:'Presente',T:'Llegó tarde',A:'Ausente sin aviso'};
 const GRADOS=['Soldado Voluntario','Cabo','Cabo Principal','Suboficial Auxiliar','Suboficial Ayudante','Suboficial Principal','Suboficial Mayor','Alférez','Teniente','Primer Teniente','Capitán','Personal Civil'];
 const LVL={crit:{n:'CRÍTICO',o:0},serious:{n:'URGENTE',o:1},warn:{n:'ATENCIÓN',o:2},info:{n:'INFO',o:3}};
-const VIEWS=[['tablero','Tablero'],['tareas','Tareas y novedades'],['personal','Personal'],['presentismo','Presentismo'],['informes','Informes'],['config','Configuración']];
+const VIEWS=[['tablero','Tablero'],['tareas','Tareas y novedades'],['personal','Personal'],['presentismo','Presentismo'],['horas','Horas'],['informes','Informes'],['config','Configuración']];
 
 /* ============ DATOS ============ */
-function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],ultimoRespaldo:null},personal:[],tareas:[],novPersonal:[],presentismo:{},seq:1}}
+function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],ultimoRespaldo:null,horaIni:'08:30',horaFin:'14:30',tolerancia:10,feriados:[],baseLat:null,baseLng:null,radio:1000,validarUbic:true,tiposTurno:[{id:1,sigla:'G',nombre:'Guardia 24 h',inicio:'08:30',fin:'08:30'}]},personal:[],tareas:[],novPersonal:[],presentismo:{},turnos:[],seq:1}}
 function normalize(d){const b=defDB();d=d||{};return Object.assign(b,d,{config:Object.assign(b.config,d.config||{})})}
 let db=defDB();
 /* ---- Sincronización con Supabase ---- */
@@ -237,7 +237,7 @@ function resolveConf(w){const r=_remoteConf;closeM();if(!r)return;remoteVer=r.ve
  if(w==='nube'){db=normalize(r.datos);dirty=false;cache();render();setSync('ok');toast('Se cargaron los datos de la nube')}else{dirty=true;push()}}
 function syncNow(){if(user&&user.offline){toast('Sin conexión: los cambios se suben al volver internet');return}if(dirty)push();else pull()}
 const nid=()=>db.seq++;
-const ui={view:'tablero',per:'semana',f:{q:'',estado:'abiertas',sec:'',resp:'',origen:'',preset:''},pf:null,nf:'vigentes',rep:{tipo:'mes',a:'',b:'',sec:''},parteFor:null};
+const ui={h:{sub:'hoy',f:null,mes:null,sec:'',modo:null,pid:'',tipo:''},view:'tablero',per:'semana',f:{q:'',estado:'abiertas',sec:'',resp:'',origen:'',preset:''},pf:null,nf:'vigentes',rep:{tipo:'mes',a:'',b:'',sec:''},parteFor:null};
 
 /* ============ FECHAS ============ */
 const pad=n=>String(n).padStart(2,'0');
@@ -277,7 +277,13 @@ const plural=(n,s,p)=>n+' '+(n===1?s:(p||s+'s'));
 
 /* ============ PERSONAL: ESTADO DEL DÍA ============ */
 function novActiva(pid,f){return db.novPersonal.find(n=>n.pid==pid&&n.desde<=f&&((!n.hasta)||n.hasta>=f||(n.tipo==='Parte de enfermo'&&!n.alta&&f<=today())))}
-function estadoPersona(pid,f){const n=novActiva(pid,f);if(n)return{c:codeTipo(n.tipo),t:n.tipo,auto:true,n};const r=(db.presentismo[f]||{})[pid];if(r)return{c:r,t:PRES[r],auto:false};return null}
+function estadoPersona(pid,f){const n=novActiva(pid,f);if(n)return{c:codeTipo(n.tipo),t:n.tipo,auto:true,n};
+ const tt=turnosDe(pid,f);if(tt.some(t=>t.kind==='descanso'))return{c:'D',t:'Descanso por turno',auto:true};
+ const r=(db.presentismo[f]||{})[pid];if(r)return{c:r,t:PRES[r],auto:false};
+ if(tt.some(t=>t.kind==='turno'))return{c:'G',t:'De turno',auto:true};
+ const fi=regsDia(pid,f).filter(x=>x.tipo==='presencial').sort((a,b)=>a.entrada.localeCompare(b.entrada))[0];
+ if(fi){const W=ventanaNormal(f);const late=!!W&&+new Date(fi.entrada)>W[0]+(db.config.tolerancia??10)*6e4;return{c:late?'T':'P',g:late?'Llegó tarde':'Presente',t:(late?'Llegó tarde':'Presente')+' · fichó '+hhmm(fi.entrada),auto:false,fich:true}}
+ return null}
 
 /* ============ ALERTAS ============ */
 function alertas(){const t=today(),c=db.config,out=[];
@@ -297,9 +303,10 @@ function alertas(){const t=today(),c=db.config,out=[];
  });
  const act=db.personal.filter(p=>!p.baja);
  if(!isWE(t)&&act.length){const pr=db.presentismo[t]||{};
-  const sin=act.filter(p=>!pr[p.id]&&!novActiva(p.id,t));
+  const sin=act.filter(p=>!estadoPersona(p.id,t));
   if(sin.length)out.push({l:'warn',k:'pres',msg:`Presentismo de hoy sin cargar: ${plural(sin.length,'persona')}`,go:'presentismo'});
   act.filter(p=>pr[p.id]==='A'&&!novActiva(p.id,t)).forEach(p=>out.push({l:'crit',k:'aus',msg:'Ausente sin aviso hoy',pid:p.id}))}
+ REG.forEach(r=>{if(r.tipo==='presencial'&&!r.salida){const f=dsOf(r.entrada);if(f<t&&diff(f,t)<=7&&P(r.persona_id))out.push({l:'warn',k:'fich',msg:`Ingresó el ${fmt(f)} a las ${hhmm(r.entrada)} y no registró la salida`,pid:r.persona_id,rid:r.id})}});
  const ur=c.ultimoRespaldo;
  if((db.tareas.length||db.personal.length)&&(!ur||diff(ur.slice(0,10),t)>=30))out.push({l:'warn',k:'bk',msg:ur?`Último respaldo hace ${diff(ur.slice(0,10),t)} días`:'Todavía no descargaste un respaldo propio (.json)',go:'config'});
  return out.sort((a,b)=>LVL[a.l].o-LVL[b.l].o)}
@@ -307,7 +314,7 @@ function nivelTarea(x,al){if(CERRADOS.includes(x.estado))return null;const a=al.
 function lvTag(a){if(!a)return'<span class="muted small">—</span>';const n=a.l==='good'?'Al día':a.msg;return`<span class="lv"><span class="dot d-${a.l}"></span>${esc(n)}</span>`}
 function alertTitle(a){if(a.tid){const x=T(a.tid);return x?x.titulo:''}if(a.pid)return pname(a.pid);if(a.go==='presentismo')return'Presentismo';if(a.go==='config')return'Respaldo de datos';return''}
 function alertSub(a){if(a.tid){const x=T(a.tid);return x?`${a.msg} · ${x.estado} · ${pname(x.respId)}`:a.msg}return a.msg}
-function clickAlert(i){const a=window._al[i];if(a.tid)openTarea(a.tid);else if(a.nid)openNovForm(a.nid);else if(a.pid)openPersona(a.pid);else if(a.go)go(a.go)}
+function clickAlert(i){const a=window._al[i];if(a.rid)openRegistro(a.rid);else if(a.tid)openTarea(a.tid);else if(a.nid)openNovForm(a.nid);else if(a.pid)openPersona(a.pid);else if(a.go)go(a.go)}
 
 /* ============ NAVEGACIÓN ============ */
 function go(v){ui.view=v;render();window.scrollTo(0,0)}
@@ -318,7 +325,7 @@ function render(){
  $('nav').innerHTML=VIEWS.map(([k,l])=>`<button class="${ui.view===k?'on':''}" onclick="go('${k}')">${l}${k==='tablero'&&nc?`<span class="badge">${nc}</span>`:''}</button>`).join('');
  const m=$('main');
  if(!db.personal.length&&!db.tareas.length&&ui.view==='tablero'){m.innerHTML=rWelcome();return}
- m.innerHTML={tablero:rTablero,tareas:rTareas,personal:rPersonal,presentismo:rPresentismo,informes:rInformes,config:rConfig}[ui.view](al);
+ m.innerHTML={tablero:rTablero,tareas:rTareas,personal:rPersonal,presentismo:rPresentismo,horas:rHoras,informes:rInformes,config:rConfig}[ui.view](al);
 }
 function rWelcome(){return`<div class="welcome card"><h2>Bienvenido al Panel de Novedades</h2>
 <p class="muted">Todo queda guardado en este navegador, en tu PC. No usa internet. Exportá un respaldo periódicamente desde <b>Configuración</b>.</p>
@@ -351,8 +358,8 @@ function rTablero(al){const t=today(),c=db.config,R=rango(ui.per);
  const hoy=act.map(p=>({p,e:estadoPersona(p.id,t)}));
  const pres=hoy.filter(h=>h.e&&(h.e.c==='P'||h.e.c==='T')).length;
  const perL={hoy:'hoy',semana:'esta semana',mes:'este mes',anio:'este año'}[ui.per];
- const grupos={};hoy.forEach(h=>{const k=h.e?h.e.t:'Sin cargar';(grupos[k]=grupos[k]||[]).push(h.p)});
- const ordG=['Presente','Llegó tarde','Ausente sin aviso','Parte de enfermo',...TIPOS_NOV.map(x=>x.t).filter(x=>x!=='Parte de enfermo'),'Sin cargar'];
+ const grupos={};hoy.forEach(h=>{const k=h.e?(h.e.g||h.e.t):'Sin cargar';(grupos[k]=grupos[k]||[]).push(h.p)});
+ const ordG=['Presente','Llegó tarde','Ausente sin aviso','Parte de enfermo',...TIPOS_NOV.map(x=>x.t).filter(x=>x!=='Parte de enfermo'),'De turno','Descanso por turno','Sin cargar'];
  const gDot=k=>k==='Presente'?'good':k==='Llegó tarde'?'warn':k==='Ausente sin aviso'?'crit':k==='Sin cargar'?'none':'info';
  return`<div class="toolbar"><b>Período:</b>${['hoy','semana','mes','anio'].map(p=>`<button class="btn sm ${ui.per===p?'primary':''}" onclick="ui.per='${p}';render()">${{hoy:'Hoy',semana:'Semana',mes:'Mes',anio:'Año'}[p]}</button>`).join('')}
  <span class="muted small">${fmt(R[0])} al ${fmt(R[1])}</span></div>
@@ -490,7 +497,7 @@ function rPersonal(){const t=today();const act=db.personal.slice().sort((a,b)=>(
  ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}</td><td class="small">${fmt(n.desde)}</td><td class="small">${fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
 function openPersona(id,y){y=y||pd(today()).getFullYear();const p=id?P(id):{grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',obs:'',baja:false};
  const nov=id?db.novPersonal.filter(n=>n.pid===id).sort((a,b)=>b.desde.localeCompare(a.desde)):[];const ts=id?db.tareas.filter(x=>x.respId===id&&!CERRADOS.includes(x.estado)):[];
- modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
+ modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+pinHTML(id)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
  <label class="f">Sección<select id="p_sec">${opts(db.config.secciones,p.seccion)}</select></label>
  <label class="f">Apellido *<input id="p_ap" value="${esc(p.apellido)}"></label><label class="f">Nombre<input id="p_no" value="${esc(p.nombre)}"></label>
  <label class="f full">Función / puesto<input id="p_fu" value="${esc(p.funcion)}"></label>
@@ -536,14 +543,14 @@ function rPresentismo(){const f=ui.pf||today();const act=db.personal.filter(p=>!
   <b>${DIAS[d.getDay()]}</b>${f!==today()?`<button class="btn sm ghost" onclick="ui.pf=null;render()">Hoy</button>`:''}</div>
   <button class="btn sm" style="margin-bottom:10px" onclick="todosPresentes('${f}')">Marcar presentes a los que faltan cargar</button>
   <table><tbody>${act.map(p=>{const e=estadoPersona(p.id,f);const h=secAnt!==p.seccion?`<tr><td colspan="2" class="small muted" style="background:var(--surface-2)">${esc(p.seccion)}</td></tr>`:'';secAnt=p.seccion;
-  return h+`<tr><td class="small"><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b></td><td style="text-align:right">${e&&e.auto?`<span class="lv"><span class="dot d-info"></span>${esc(e.t)}</span>`:['P','T','A'].map(c=>`<button class="btn sm pres-btn ${c} ${pr[p.id]===c?'on':''}" title="${PRES[c]}" onclick="setPres(${p.id},'${c}')">${c}</button>`).join(' ')}</td></tr>`}).join('')}</tbody></table>
+  return h+`<tr><td class="small"><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b></td><td style="text-align:right">${e&&e.auto?`<span class="lv"><span class="dot d-info"></span>${esc(e.t)}</span>`:(e&&e.fich?`<span class="small muted">${esc(e.t)}</span> `:'')+['P','T','A'].map(c=>`<button class="btn sm pres-btn ${c} ${pr[p.id]===c?'on':''}" title="${PRES[c]}" onclick="setPres(${p.id},'${c}')">${c}</button>`).join(' ')}</td></tr>`}).join('')}</tbody></table>
   <div class="legend"><span><b>P</b> Presente</span><span><b>T</b> Tarde</span><span><b>A</b> Ausente sin aviso</span></div></div>
  <div class="card"><h2>Planilla mensual <small>${MESES[d.getMonth()]} ${d.getFullYear()}</small></h2><div class="tw"><table class="mx"><thead><tr><th>Personal</th>${days.map(x=>`<th class="${isWE(x)?'we':''}">${pd(x).getDate()}</th>`).join('')}<th>P</th><th>T</th><th>A</th><th>Nov</th></tr></thead><tbody>
  ${act.map(p=>{const c={P:0,T:0,A:0,N:0};const cells=days.map(x=>{if(x>today())return`<td class="${isWE(x)?'we':''}"></td>`;const e=estadoPersona(p.id,x);if(!e)return`<td class="${isWE(x)?'we':''}"></td>`;if(e.auto){if(!isWE(x))c.N++;return`<td class="c-nov" title="${esc(e.t)}">${e.c}</td>`}c[e.c]++;return`<td class="c-${e.c}" title="${esc(e.t)}">${e.c}</td>`}).join('');
  return`<tr><td>${esc((p.grado?p.grado+' ':'')+p.apellido)}</td>${cells}<td>${c.P}</td><td>${c.T}</td><td>${c.A}</td><td>${c.N}</td></tr>`}).join('')}</tbody></table></div>
- <div class="legend">${TIPOS_NOV.map(x=>`<span><b>${x.c}</b> ${x.t}</span>`).join('')}</div></div></div>`}
+ <div class="legend">${TIPOS_NOV.map(x=>`<span><b>${x.c}</b> ${x.t}</span>`).join('')}<span><b>G</b> De turno</span><span><b>D</b> Descanso por turno</span></div></div></div>`}
 function setPres(pid,c){const f=ui.pf||today();const pr=db.presentismo[f]=db.presentismo[f]||{};if(pr[pid]===c)delete pr[pid];else pr[pid]=c;save();render()}
-function todosPresentes(f){const pr=db.presentismo[f]=db.presentismo[f]||{};let n=0;db.personal.filter(p=>!p.baja).forEach(p=>{if(!pr[p.id]&&!novActiva(p.id,f)){pr[p.id]='P';n++}});save();render();toast(`${plural(n,'persona marcada','personas marcadas')} como presente`)}
+function todosPresentes(f){const pr=db.presentismo[f]=db.presentismo[f]||{};let n=0;db.personal.filter(p=>!p.baja).forEach(p=>{if(!estadoPersona(p.id,f)){pr[p.id]='P';n++}});save();render();toast(`${plural(n,'persona marcada','personas marcadas')} como presente`)}
 
 /* ============ INFORMES ============ */
 function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes')[0],r.b||today()];if(R[1]<R[0])R=[R[1],R[0]]}else R=rango(r.tipo);
@@ -580,6 +587,7 @@ function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes
  <section><h3>Tareas cumplidas (${cump.length})</h3>${cump.length?`<table class="small"><thead><tr><th>Cierre</th><th>Tarea</th><th>Sección</th><th>Responsable</th><th>Origen</th><th>Plazo</th></tr></thead><tbody>${cump.map(x=>`<tr><td>${fmt(x.cierre)}</td><td>${esc(x.titulo)}</td><td>${esc(x.seccion)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.origen)}</td><td>${fmt(x.plazo)}${x.plazo?(x.cierre<=x.plazo?' ✔':' ✖'):''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
  <section><h3>Tareas pendientes al cierre del período (${pend.length})</h3>${pend.length?`<table class="small"><thead><tr><th>Tarea</th><th>Responsable</th><th>Estado</th><th>Plazo</th><th>Situación</th></tr></thead><tbody>${pend.map(x=>`<tr><td>${esc(x.titulo)}</td><td>${esc(pname(x.respId))}</td><td>${esc(x.estado)}</td><td>${fmt(x.plazo)}</td><td>${lvTag(nivelTarea(x,al))}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Ninguna</div>'}</section>
  <section><h3>Novedades de personal (${novP.length})</h3>${novP.length?`<table class="small"><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Referencia</th></tr></thead><tbody>${novP.map(n=>`<tr><td>${esc(pname(n.pid))}</td><td>${esc(n.tipo)}</td><td>${fmt(n.desde)}</td><td>${fmt(n.hasta)}</td><td>${esc(n.ref||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin novedades</div>'}</section>
+ <section><h3>Horas trabajadas</h3>${pers.filter(p=>!p.baja).length?`<table class="small"><thead><tr><th>Personal</th><th>Días en la unidad</th><th>Normales</th><th>Extra presencial</th><th>Desde casa</th><th>Turnos</th><th>Total</th></tr></thead><tbody>${pers.filter(p=>!p.baja).map(p=>{const h=sumHoras(p.id,R[0],R[1]);return`<tr><td>${esc(pname(p.id))}</td><td>${h.dias}</td><td>${hfmt(h.normal)}</td><td>${hfmt(h.extra)}</td><td>${hfmt(h.remoto)}</td><td>${h.turnos?h.turnos+' · '+hfmt(h.turno):'—'}</td><td><b>${hfmt(h.total)}</b></td></tr>`}).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
  <section><h3>Presentismo (${diasH.length} días hábiles)</h3>${resP.length?`<table class="small"><thead><tr><th>Personal</th><th>Presente</th><th>Tarde</th><th>Ausente s/aviso</th><th>Con novedad</th><th>Sin dato</th></tr></thead><tbody>${resP.map(({p,k})=>`<tr><td>${esc(pname(p.id))}</td><td>${k.P}</td><td>${k.T}</td><td>${k.A}</td><td>${k.N}</td><td>${k.S}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Sin personal</div>'}</section>
  <section><h3>Observaciones</h3><textarea placeholder="Escribí aquí observaciones para el informe (se imprimen)"></textarea></section></div>`}
 
@@ -702,6 +710,7 @@ function fichaHTML(pid,y){const R=[y+'-01-01',y+'-12-31'],t=today();const ts=db.
  <div class="kpi good"><div class="l">En plazo</div><div class="v">${conPl.length?Math.round(enPl/conPl.length*100)+'%':'—'}</div><div class="s">${enPl} de ${conPl.length} con plazo</div></div>
  <div class="kpi info"><div class="l">Demora promedio</div><div class="v">${prom===null?'—':prom}</div><div class="s">días del pedido al cierre</div></div>
  <div class="kpi ${venc?'crit':'warn'}"><div class="l">Abiertas hoy</div><div class="v">${ab.length}</div><div class="s">${venc} vencidas</div></div></div>
+ ${horasFichaHTML(pid,y)}
  <div class="grid g2"><div><div class="small muted" style="margin-bottom:4px">Tareas cumplidas por mes</div>${barsV(meses)}</div>
  <div><div class="small muted" style="margin-bottom:6px">Presentismo (${dias.length} días hábiles)</div>
  <table class="small"><tr><td>Presente</td><td>${k.P}</td></tr><tr><td>Llegó tarde</td><td>${k.T}</td></tr><tr><td>Ausente sin aviso</td><td>${k.A}</td></tr>
@@ -709,8 +718,169 @@ function fichaHTML(pid,y){const R=[y+'-01-01',y+'-12-31'],t=today();const ts=db.
  ${cum.length?`<div class="small muted" style="margin:12px 0 4px">Últimas cumplidas</div>${cum.slice().sort((a,b)=>b.cierre.localeCompare(a.cierre)).slice(0,8).map(x=>`<div class="small">${fmt(x.cierre)} · <a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a></div>`).join('')}`:''}
  <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">`}
 
+/* ============ REGISTRO DE HORAS ============ */
+let REG=[],REGIDX={},PINS={},regLoaded=false,regErr='',TURIDX=null;
+const dsOf=iso=>ds(new Date(iso));
+const hhmm=iso=>{const d=new Date(iso);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const hfmt=min=>{const t=Math.round(min||0);if(!t)return '—';return Math.floor(t/60)+' h'+(t%60?' '+pad(t%60):'')};
+const hnum=min=>(Math.round((min||0)/6)/10).toLocaleString('es-AR');
+const ovl=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
+const tiposTurno=()=>db.config.tiposTurno||[];
+const linkPersonal=()=>location.origin+location.pathname.replace(/[^/]*$/,'')+'personal.html?k='+(user?user.id:'');
+async function loadRegs(){if(!user||user.offline||!sb)return;
+ const desde=new Date(pd(today()).getFullYear()-1,11,1).toISOString();let all=[],from=0;
+ while(true){const {data,error}=await sb.from('pn_registros').select('id,persona_id,tipo,entrada,salida,descripcion,dist_m,origen,editado_por_jefe').gte('entrada',desde).order('entrada').range(from,from+999);
+  if(error){regErr=/pn_registros|relation|schema cache/i.test(error.message)?'falta_sql':error.message;console.warn(error);if(ui.view==='horas'&&!$('modal').classList.contains('on'))render();return}
+  all=all.concat(data);if(data.length<1000)break;from+=1000}
+ REG=all;regErr='';REGIDX={};REG.forEach(r=>{const k=r.persona_id+'|'+dsOf(r.entrada);(REGIDX[k]=REGIDX[k]||[]).push(r)});regLoaded=true;
+ const p=await sb.from('pn_personal_pin').select('persona_id,activo,tiene_pin');if(!p.error){PINS={};p.data.forEach(r=>PINS[r.persona_id]=r)}
+ if(!$('modal').classList.contains('on'))render()}
+const regsDia=(pid,f)=>REGIDX[pid+'|'+f]||[];
+function turnosDe(pid,f){const L=db.turnos||[];if(!TURIDX||TURIDX._db!==db||TURIDX._n!==L.length){TURIDX={_db:db,_n:L.length};L.forEach(t=>{const k=t.pid+'|'+t.fecha;(TURIDX[k]=TURIDX[k]||[]).push(t)})}return TURIDX[pid+'|'+f]||[]}
+function intervaloTurno(t){const tp=tiposTurno().find(x=>x.id===t.tipo);if(!tp)return null;const a=pd(t.fecha),b=pd(t.fecha);const[h1,m1]=tp.inicio.split(':').map(Number),[h2,m2]=tp.fin.split(':').map(Number);a.setHours(h1,m1,0,0);b.setHours(h2,m2,0,0);if(b<=a)b.setDate(b.getDate()+1);return[+a,+b]}
+function esHabil(f){return !isWE(f)&&!(db.config.feriados||[]).includes(f)}
+function ventanaNormal(f){if(!esHabil(f))return null;const a=pd(f),b=pd(f);const[h1,m1]=(db.config.horaIni||'08:30').split(':').map(Number),[h2,m2]=(db.config.horaFin||'14:30').split(':').map(Number);a.setHours(h1,m1,0,0);b.setHours(h2,m2,0,0);return[+a,+b]}
+function calcDia(pid,f){const o={normal:0,extra:0,remoto:0,turno:0,turnos:0,descanso:false,pres:[],sinSalida:false,abierto:false};
+ const tz=[...turnosDe(pid,f),...turnosDe(pid,addD(f,-1))].filter(t=>t.kind==='turno').map(intervaloTurno).filter(Boolean);
+ turnosDe(pid,f).forEach(t=>{if(t.kind==='descanso')o.descanso=true;else{const iv=intervaloTurno(t);if(iv){o.turno+=(iv[1]-iv[0])/6e4;o.turnos++}}});
+ const W=ventanaNormal(f);
+ regsDia(pid,f).forEach(r=>{const e=+new Date(r.entrada);
+  if(r.tipo==='remoto'){if(r.salida)o.remoto+=(new Date(r.salida)-e)/6e4;return}
+  o.pres.push(r);let s;if(r.salida)s=+new Date(r.salida);else if(f===today()){s=Date.now();o.abierto=true}else{o.sinSalida=true;return}
+  const dur=Math.max(0,s-e);let nor=W?ovl(e,s,W[0],W[1]):0,ex=dur-nor;
+  const tov=tz.reduce((a,iv)=>a+ovl(e,s,iv[0],iv[1]),0);const tovN=W?tz.reduce((a,iv)=>a+ovl(Math.max(e,W[0]),Math.min(s,W[1]),iv[0],iv[1]),0):0;
+  nor=Math.max(0,nor-tovN);ex=Math.max(0,ex-(tov-tovN));
+  o.normal+=nor/6e4;o.extra+=ex/6e4});
+ o.pres.sort((a,b)=>a.entrada.localeCompare(b.entrada));return o}
+function sumHoras(pid,a,b){const t={normal:0,extra:0,remoto:0,turno:0,turnos:0,descansos:0,dias:0,sinSalida:0};
+ const fin=b<today()?b:today();if(a<=fin)eachDay(a,fin).forEach(f=>{const c=calcDia(pid,f);t.normal+=c.normal;t.extra+=c.extra;t.remoto+=c.remoto;t.turno+=c.turno;t.turnos+=c.turnos;if(c.descanso)t.descansos++;if(c.pres.length)t.dias++;if(c.sinSalida)t.sinSalida++});
+ t.total=t.normal+t.extra+t.remoto+t.turno;return t}
+function saldoDesc(pid){const L=(db.turnos||[]).filter(t=>t.pid===pid&&t.fecha<=today());return L.filter(t=>t.kind==='turno').length-L.filter(t=>t.kind==='descanso').length}
+const personalActivo=sec=>db.personal.filter(p=>!p.baja&&(!sec||p.seccion===sec)).sort((a,b)=>a.seccion.localeCompare(b.seccion)||a.apellido.localeCompare(b.apellido));
+
+function rHoras(){const h=ui.h;const sub=[['hoy','Día'],['mes','Resumen mensual'],['turnos','Turnos'],['reg','Registros']];
+ const aviso=regErr==='falta_sql'?`<div class="card" style="border-left:4px solid var(--crit);margin-bottom:12px"><b>Falta crear las tablas de horas.</b> Ejecutá <code>supabase-horas.sql</code> en Supabase → SQL Editor (ver la guía). Mientras tanto podés cargar turnos, pero no fichajes.</div>`:
+  (user&&user.offline?'<div class="card" style="margin-bottom:12px">Sin conexión: los fichajes y horas desde casa se ven al volver internet.</div>':(regErr?`<div class="card" style="margin-bottom:12px">No se pudieron cargar los registros: ${esc(regErr)}</div>`:''));
+ const cfgAv=!db.config.baseLat&&db.config.validarUbic!==false?`<div class="card" style="border-left:4px solid var(--warn);margin-bottom:12px">Todavía no configuraste la ubicación de la Base: el personal no puede fichar. Andá a <a href="#" onclick="go('config');return false">Configuración → Registro de horas</a>.</div>`:'';
+ return`<div class="toolbar noprint">${sub.map(([k,l])=>`<button class="btn sm ${h.sub===k?'primary':''}" onclick="ui.h.sub='${k}';render()">${l}</button>`).join('')}
+ <select onchange="ui.h.sec=this.value;render()">${opts(db.config.secciones,h.sec,'Todas las secciones')}</select><div class="spacer"></div>
+ <button class="btn sm" onclick="loadRegs().then(()=>toast('Actualizado'))">↻ Actualizar</button><button class="btn sm primary" onclick="openRegistro()">＋ Registro manual</button></div>
+ ${aviso}${cfgAv}${{hoy:rHorasDia,mes:rHorasMes,turnos:rTurnos,reg:rRegistros}[h.sub]()}`}
+function rHorasDia(){const f=ui.h.f||today(),d=pd(f);const act=personalActivo(ui.h.sec);let T={normal:0,extra:0,remoto:0,turno:0};
+ const rows=act.map(p=>{const c=calcDia(p.id,f),e=estadoPersona(p.id,f);['normal','extra','remoto','turno'].forEach(k=>T[k]+=c[k]);
+  const ent=c.pres[0],sal=c.pres.length?c.pres[c.pres.length-1]:null;
+  const est=c.abierto?'<span class="lv"><span class="dot d-good"></span>En la unidad</span>':c.sinSalida?'<span class="lv"><span class="dot d-warn"></span>Sin salida</span>':c.pres.length?'<span class="lv"><span class="dot d-none"></span>Se retiró</span>':(e&&e.auto?`<span class="lv"><span class="dot d-info"></span>${esc(e.t)}</span>`:'<span class="muted small">Sin fichar</span>');
+  return`<tr><td><a href="#" onclick="openPersona(${p.id});return false"><b>${esc(pshort(p.id))}</b></a></td><td>${est}</td><td>${ent?`<a href="#" onclick="openRegistro(${ent.id});return false">${hhmm(ent.entrada)}</a>`:'—'}</td><td>${sal&&sal.salida?`<a href="#" onclick="openRegistro(${sal.id});return false">${hhmm(sal.salida)}</a>`:'—'}</td>
+  <td>${hfmt(c.normal)}</td><td>${hfmt(c.extra)}</td><td>${hfmt(c.remoto)}</td><td>${c.turnos?hfmt(c.turno):(c.descanso?'Descanso':'—')}</td></tr>`}).join('');
+ return`<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.h.f=addD('${f}',-1);render()">‹</button><input type="date" value="${f}" onchange="ui.h.f=this.value||null;render()"><button class="btn sm" onclick="ui.h.f=addD('${f}',1);render()">›</button><b>${DIAS[d.getDay()]}</b>${esHabil(f)?`<span class="muted small">Horario normal ${db.config.horaIni}–${db.config.horaFin}</span>`:'<span class="pill">Día no hábil: todo cuenta como extra</span>'}${f!==today()?`<button class="btn sm ghost" onclick="ui.h.f=null;render()">Hoy</button>`:''}</div>
+ <div class="tw"><table><thead><tr><th>Personal</th><th>Estado</th><th>Ingreso</th><th>Salida</th><th>Normal</th><th>Extra presencial</th><th>Desde casa</th><th>Turno</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">Sin personal</td></tr>'}</tbody>
+ <tfoot><tr><th colspan="4">Total</th><th>${hfmt(T.normal)}</th><th>${hfmt(T.extra)}</th><th>${hfmt(T.remoto)}</th><th>${hfmt(T.turno)}</th></tr></tfoot></table></div></div>`}
+function mesRango(){const m=ui.h.mes||today().slice(0,7);const[y,mo]=m.split('-').map(Number);return[m,ds(new Date(y,mo-1,1)),ds(new Date(y,mo,0))]}
+function rHorasMes(){const[m,a,b]=mesRango();const act=personalActivo(ui.h.sec);
+ const rows=act.map(p=>{const t=sumHoras(p.id,a,b);const asig=(db.turnos||[]).filter(x=>x.pid===p.id&&x.kind==='turno'&&x.fecha>=a&&x.fecha<=b).length;return{p,t,asig}});
+ ui.h._mes=rows;const S=k=>rows.reduce((s,r)=>s+r.t[k],0);
+ return`<div class="card"><div class="row" style="margin-bottom:10px"><b>Mes</b><input type="month" value="${m}" onchange="ui.h.mes=this.value||null;render()"><div class="spacer"></div><button class="btn sm" onclick="exportHorasCSV()">Exportar CSV</button></div>
+ <div class="tw"><table><thead><tr><th>Personal</th><th>Días en la unidad</th><th>Normales</th><th>Extra presencial</th><th>Desde casa</th><th>Turnos</th><th>Descansos tomados</th><th>Saldo de descansos</th><th>Total</th></tr></thead><tbody>
+ ${rows.map(({p,t,asig})=>{const sd=saldoDesc(p.id);return`<tr class="click" onclick="openPersona(${p.id})"><td><b>${esc(pshort(p.id))}</b>${t.sinSalida?` <span class="lv small"><span class="dot d-warn"></span>${t.sinSalida} sin salida</span>`:''}</td><td>${t.dias}</td><td>${hfmt(t.normal)}</td><td>${hfmt(t.extra)}</td><td>${hfmt(t.remoto)}</td><td>${asig?asig+' · '+hfmt(t.turno):'—'}</td><td>${t.descansos||'—'}</td><td>${sd?`<b>${sd}</b>`:'0'}</td><td><b>${hfmt(t.total)}</b></td></tr>`}).join('')}</tbody>
+ <tfoot><tr><th>Total</th><th></th><th>${hfmt(S('normal'))}</th><th>${hfmt(S('extra'))}</th><th>${hfmt(S('remoto'))}</th><th>${hfmt(S('turno'))}</th><th></th><th></th><th>${hfmt(S('total'))}</th></tr></tfoot></table></div>
+ <p class="small muted">Normales: dentro del horario ${db.config.horaIni}–${db.config.horaFin} en días hábiles. Extra presencial: en la unidad fuera de ese horario o en días no hábiles (sin contar las horas de turno). Turnos: horas según el tipo de turno; solo se suman los turnos ya cumplidos. Saldo de descansos: turnos cumplidos menos descansos otorgados (histórico).</p></div>`}
+function exportHorasCSV(){const[m]=mesRango();const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+ const rows=(ui.h._mes||[]).map(({p,t,asig})=>[pname(p.id),p.seccion,t.dias,hnum(t.normal),hnum(t.extra),hnum(t.remoto),asig,hnum(t.turno),t.descansos,saldoDesc(p.id),hnum(t.total)].map(q).join(';'));
+ dl(new Blob(['﻿'+['Personal','Sección','Días en la unidad','Horas normales','Horas extra presencial','Horas desde casa','Turnos','Horas de turno','Descansos tomados','Saldo de descansos','Total horas'].join(';')+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),`horas_${m}.csv`)}
+function rTurnos(){const[m,a,b]=mesRango();const days=eachDay(a,b);const act=personalActivo(ui.h.sec);const tps=tiposTurno();
+ if(!ui.h.modo)ui.h.modo=tps.length?'t'+tps[0].id:'desc';
+ const modos=[...tps.map(t=>({v:'t'+t.id,l:`${t.sigla} · ${t.nombre} (${t.inicio}–${t.fin})`})),{v:'desc',l:'D · Descanso por turno'},{v:'borrar',l:'Borrar'}];
+ return`<div class="card"><div class="row" style="margin-bottom:10px"><b>Mes</b><input type="month" value="${m}" onchange="ui.h.mes=this.value||null;render()"><span class="muted small">Al tocar una celda se carga:</span>
+ ${modos.map(x=>`<button class="btn sm ${ui.h.modo===x.v?'primary':''}" onclick="ui.h.modo='${x.v}';render()">${esc(x.l)}</button>`).join('')}<button class="btn sm ghost" onclick="go('config')">Tipos de turno…</button></div>
+ <div class="tw"><table class="mx"><thead><tr><th>Personal</th>${days.map(x=>`<th class="${esHabil(x)?'':'we'}">${pd(x).getDate()}<br><span style="font-weight:400">${DIAS[pd(x).getDay()][0]}</span></th>`).join('')}<th>Turnos</th><th>Desc.</th><th>Saldo</th></tr></thead><tbody>
+ ${act.map(p=>{let nt=0,nd=0;const cells=days.map(x=>{const t=turnosDe(p.id,x)[0];let txt='',cl=esHabil(x)?'':'we';if(t){if(t.kind==='descanso'){txt='D';nd++;cl='c-nov'}else{const tp=tps.find(y=>y.id===t.tipo);txt=tp?tp.sigla:'?';nt++;cl='c-T'}}
+  return`<td class="${cl}" style="cursor:pointer" onclick="clickTurno(${p.id},'${x}')" title="${esc(pshort(p.id))} · ${fmt(x)}">${txt}</td>`}).join('');
+  return`<tr><td>${esc(pshort(p.id))}</td>${cells}<td>${nt}</td><td>${nd}</td><td><b>${saldoDesc(p.id)}</b></td></tr>`}).join('')}</tbody></table></div>
+ <p class="small muted">Cargá aquí los turnos publicados del mes. Cada turno suma 1 al saldo de descansos y cada "D" lo descuenta. En los días de descanso y de turno el presentismo se completa solo.</p></div>`}
+function clickTurno(pid,f){const m=ui.h.modo;db.turnos=db.turnos||[];const i=db.turnos.findIndex(t=>t.pid===pid&&t.fecha===f);
+ if(m==='borrar'){if(i>=0)db.turnos.splice(i,1)}
+ else{const nt=m==='desc'?{kind:'descanso',tipo:null}:{kind:'turno',tipo:+m.slice(1)};
+  if(i>=0&&db.turnos[i].kind===nt.kind&&db.turnos[i].tipo===nt.tipo)db.turnos.splice(i,1);else if(i>=0)Object.assign(db.turnos[i],nt);else db.turnos.push(Object.assign({id:nid(),pid,fecha:f},nt))}
+ TURIDX=null;save();render()}
+function rRegistros(){const[m,a,b]=mesRango();const r=ui.h;const L=REG.filter(x=>{const f=dsOf(x.entrada);return f>=a&&f<=b&&(!r.pid||String(x.persona_id)===r.pid)&&(!r.tipo||x.tipo===r.tipo)&&(!r.sec||(P(x.persona_id)||{}).seccion===r.sec)}).slice().reverse();
+ return`<div class="card"><div class="row" style="margin-bottom:10px"><b>Mes</b><input type="month" value="${m}" onchange="ui.h.mes=this.value||null;render()">
+ <select onchange="ui.h.pid=this.value;render()">${personOpts(r.pid||'','Todo el personal')}</select>
+ <select onchange="ui.h.tipo=this.value;render()">${opts([{v:'presencial',l:'En la unidad'},{v:'remoto',l:'Desde casa'}],r.tipo||'','Todos los tipos')}</select><span class="muted small">${L.length} registros</span></div>
+ ${L.length?`<div class="tw"><table><thead><tr><th>Fecha</th><th>Personal</th><th>Tipo</th><th>Ingreso</th><th>Salida</th><th>Duración</th><th class="hm">Detalle</th><th class="hm">Cargado por</th></tr></thead><tbody>
+ ${L.map(x=>`<tr class="click" onclick="openRegistro(${x.id})"><td>${fmt(dsOf(x.entrada))}</td><td>${esc(pshort(x.persona_id))}</td><td>${x.tipo==='remoto'?'Desde casa':'En la unidad'}</td><td>${hhmm(x.entrada)}</td><td>${x.salida?hhmm(x.salida):'<span class="lv"><span class="dot d-warn"></span>sin salida</span>'}</td><td>${x.salida?hfmt((new Date(x.salida)-new Date(x.entrada))/6e4):'—'}</td>
+ <td class="small hm">${esc(x.descripcion||'')}</td><td class="small hm">${x.origen==='pin'?'La persona'+(x.dist_m!=null?` · a ${x.dist_m} m`:''):'Jefe'}${x.editado_por_jefe?' · corregido':''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin registros en el mes</div>'}</div>`}
+function openRegistro(id){const x=id?REG.find(r=>r.id===id):{persona_id:'',tipo:'presencial',entrada:null,salida:null,descripcion:''};if(!x)return;
+ const f=x.entrada?dsOf(x.entrada):(ui.h.f||today());
+ modal(id?'Registro de horas':'Nuevo registro manual',`<div class="form">
+ <label class="f full">Personal<select id="r_p">${personOpts(x.persona_id,'— Elegir —')}</select></label>
+ <label class="f">Tipo<select id="r_t">${opts([{v:'presencial',l:'En la unidad'},{v:'remoto',l:'Desde casa'}],x.tipo)}</select></label>
+ <label class="f">Fecha<input type="date" id="r_f" value="${f}"></label>
+ <label class="f">Ingreso / desde<input type="time" id="r_e" value="${x.entrada?hhmm(x.entrada):''}"></label>
+ <label class="f">Salida / hasta<input type="time" id="r_s" value="${x.salida?hhmm(x.salida):''}"></label>
+ <label class="f full">Detalle<input id="r_d" value="${esc(x.descripcion||'')}"></label></div>
+ ${id?`<p class="small muted">Cargado por ${x.origen==='pin'?'la persona desde su celular'+(x.dist_m!=null?` (a ${x.dist_m} m de la Base)`:''):'el jefe'}${x.editado_por_jefe?' · corregido por el jefe':''}. Si la salida es anterior al ingreso, se toma del día siguiente.</p>`:''}`,
+ `${id?`<button class="btn danger" onclick="delRegistro(${id})">Eliminar</button><div class="spacer"></div>`:''}<button class="btn" onclick="closeM()">Cancelar</button><button class="btn primary" onclick="saveRegistro(${id||0})">Guardar</button>`)}
+async function saveRegistro(id){if(!user||user.offline){toast('Necesitás conexión para guardar registros de horas');return}
+ const pid=+val('r_p'),tipo=val('r_t'),f=val('r_f'),he=val('r_e'),hs=val('r_s');
+ if(!pid||!f||!he){toast('Completá personal, fecha y hora de ingreso');return}
+ const e=pd(f);const[h1,m1]=he.split(':');e.setHours(+h1,+m1,0,0);let s=null;if(hs){s=pd(f);const[h2,m2]=hs.split(':');s.setHours(+h2,+m2,0,0);if(s<=e)s.setDate(s.getDate()+1)}
+ if(tipo==='remoto'&&!s){toast('Las horas desde casa necesitan hora de fin');return}
+ const row={persona_id:pid,tipo,entrada:e.toISOString(),salida:s?s.toISOString():null,descripcion:val('r_d')||null};
+ const {error}=id?await sb.from('pn_registros').update(Object.assign(row,{editado_por_jefe:true})).eq('id',id):await sb.from('pn_registros').insert(Object.assign(row,{origen:'jefe'}));
+ if(error){toast('No se pudo guardar: '+error.message);return}closeM();await loadRegs();toast('Registro guardado')}
+async function delRegistro(id){if(!confirm('¿Eliminar este registro de horas?'))return;const {error}=await sb.from('pn_registros').delete().eq('id',id);if(error){toast('No se pudo eliminar');return}closeM();await loadRegs();toast('Registro eliminado')}
+function pinHTML(pid){const st=PINS[pid];const on=st&&st.activo&&st.tiene_pin;
+ return`<div class="card" style="background:var(--surface-2);margin-bottom:12px"><div class="row"><b>Página de horas</b><span class="lv small"><span class="dot d-${on?'good':'none'}"></span>${on?'Tiene acceso con PIN':'Sin acceso'}</span><div class="spacer"></div>
+ <button class="btn sm" onclick="genPin(${pid})">${on?'Cambiar PIN':'Generar PIN'}</button>${on?`<button class="btn sm danger" onclick="quitarPin(${pid})">Quitar acceso</button>`:''}</div></div>`}
+async function genPin(pid){if(!user||user.offline){toast('Necesitás conexión');return}
+ const a=new Uint32Array(1);crypto.getRandomValues(a);const pin=String(1000+a[0]%9000);const p=P(pid);
+ const {error}=await sb.rpc('pn_set_pin',{p_persona:pid,p_nombre:pshort(pid)+(p.nombre?', '+p.nombre:''),p_pin:pin});
+ if(error){toast(/pn_set_pin|function/i.test(error.message)?'Falta ejecutar supabase-horas.sql en Supabase':'No se pudo asignar el PIN: '+error.message);return}
+ await loadRegs();const link=linkPersonal();
+ modal('PIN asignado',`<p>PIN de <b>${esc(pname(pid))}</b>:</p><p style="font-size:40px;font-weight:700;letter-spacing:8px;text-align:center;margin:10px 0">${pin}</p>
+ <p class="small muted">Entregáselo personalmente. Por seguridad no se vuelve a mostrar: si lo olvida, generá uno nuevo.</p>
+ <p class="small">Enlace de la página de horas (es el mismo para todos):</p><input value="${esc(link)}" readonly style="width:100%" onclick="this.select()">`,
+ `<button class="btn" onclick="copiar('${esc(link)}')">Copiar enlace</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Página para registrar tus horas: '+link)}">Enviar enlace por WhatsApp</a><button class="btn primary" onclick="closeM()">Listo</button>`)}
+async function quitarPin(pid){if(!confirm('¿Quitar el acceso de '+pname(pid)+' a la página de horas? Sus registros se conservan.'))return;
+ const {error}=await sb.from('pn_personal_pin').update({activo:false}).eq('persona_id',pid);if(error){toast('No se pudo quitar el acceso');return}await loadRegs();openPersona(pid)}
+function copiar(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Enlace copiado'),()=>toast('Copialo manualmente'))}
+function horasConfigHTML(){const c=db.config;return`<div class="card"><h2>Registro de horas</h2>
+ <div class="form"><label class="f">Inicio horario normal<input type="time" id="h_i" value="${c.horaIni}"></label><label class="f">Fin horario normal<input type="time" id="h_f" value="${c.horaFin}"></label>
+ <label class="f">Tolerancia para "llegó tarde" (min)<input type="number" min="0" id="h_t" value="${c.tolerancia}"></label><label class="f">Días hábiles<input value="Lunes a viernes (menos feriados)" disabled></label>
+ <label class="f full">Feriados y días no laborables (uno por línea, dd/mm/aaaa)<textarea id="h_fer" placeholder="25/12/2026">${esc((c.feriados||[]).map(fmt).join('\n'))}</textarea></label></div>
+ <h2 style="margin-top:16px">Ubicación de la Base</h2><p class="small muted" style="margin-top:-6px">El ingreso y la salida solo se aceptan dentro de este radio. Lo más simple: estando en la Base, tocá "Usar mi ubicación actual".</p>
+ <div class="form"><label class="f">Latitud<input id="h_lat" value="${c.baseLat??''}" placeholder="-27.45"></label><label class="f">Longitud<input id="h_lng" value="${c.baseLng??''}" placeholder="-59.05"></label>
+ <label class="f">Radio permitido (metros)<input type="number" min="100" id="h_rad" value="${c.radio}"></label><label class="f">&nbsp;<button class="btn" onclick="miUbicacion()">📍 Usar mi ubicación actual</button></label>
+ <label class="full row small"><input type="checkbox" id="h_val" ${c.validarUbic!==false?'checked':''}> Verificar que la persona esté en la Base al fichar</label></div>
+ <h2 style="margin-top:16px">Tipos de turno</h2><table class="small" id="h_tt"><thead><tr><th>Sigla</th><th>Nombre</th><th>Inicio</th><th>Fin</th><th></th></tr></thead><tbody>
+ ${tiposTurno().map((t,i)=>`<tr><td><input id="tt_s${i}" value="${esc(t.sigla)}" maxlength="3" style="width:52px"></td><td><input id="tt_n${i}" value="${esc(t.nombre)}"></td><td><input type="time" id="tt_a${i}" value="${t.inicio}"></td><td><input type="time" id="tt_b${i}" value="${t.fin}"></td><td>${(db.turnos||[]).some(x=>x.tipo===t.id)?'':`<button class="btn sm ghost" onclick="leerTipos();db.config.tiposTurno.splice(${i},1);render()">✕</button>`}</td></tr>`).join('')}</tbody></table>
+ <p class="small muted">Si el fin es igual o anterior al inicio, el turno termina al día siguiente (ej.: 08:30 a 08:30 = 24 h).</p>
+ <button class="btn sm" onclick="leerTipos();db.config.tiposTurno.push({id:nid(),sigla:'T',nombre:'Turno',inicio:'08:30',fin:'14:30'});render()">＋ Agregar tipo de turno</button>
+ <h2 style="margin-top:16px">Página del personal</h2><p class="small muted" style="margin-top:-6px">Enlace único para todos. Cada persona entra con su PIN (se genera desde su ficha en Personal).</p>
+ <input value="${esc(linkPersonal())}" readonly style="width:100%" onclick="this.select()"><div class="row" style="margin-top:8px"><button class="btn sm" onclick="copiar(linkPersonal())">Copiar enlace</button></div>
+ <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn primary" onclick="saveHoras()">Guardar registro de horas</button></div></div>`}
+function leerTipos(){db.config.tiposTurno=tiposTurno().map((t,i)=>$('tt_s'+i)?{id:t.id,sigla:val('tt_s'+i)||t.sigla,nombre:val('tt_n'+i)||t.nombre,inicio:val('tt_a'+i)||t.inicio,fin:val('tt_b'+i)||t.fin}:t)}
+function miUbicacion(){if(!navigator.geolocation){toast('Este navegador no da ubicación');return}toast('Obteniendo ubicación…');
+ navigator.geolocation.getCurrentPosition(p=>{$('h_lat').value=p.coords.latitude.toFixed(6);$('h_lng').value=p.coords.longitude.toFixed(6);toast(`Ubicación tomada (precisión ${Math.round(p.coords.accuracy)} m). Tocá Guardar.`)},()=>toast('No se pudo obtener la ubicación (revisá los permisos)'),{enableHighAccuracy:true,timeout:15000})}
+async function saveHoras(){const c=db.config;leerTipos();
+ c.horaIni=val('h_i')||'08:30';c.horaFin=val('h_f')||'14:30';c.tolerancia=Math.max(0,+val('h_t')||0);
+ c.feriados=val('h_fer').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);if(!m)return null;let y=+m[3];if(y<100)y+=2000;return y+'-'+pad(+m[2])+'-'+pad(+m[1])}).filter(Boolean);
+ const lat=parseFloat(String(val('h_lat')).replace(',','.')),lng=parseFloat(String(val('h_lng')).replace(',','.'));
+ c.baseLat=isFinite(lat)?lat:null;c.baseLng=isFinite(lng)?lng:null;c.radio=Math.max(100,+val('h_rad')||1000);c.validarUbic=$('h_val').checked;
+ save();
+ if(user&&!user.offline){const {error}=await sb.from('pn_config_publica').upsert({jefe_id:user.id,unidad:c.unidad,base_lat:c.baseLat,base_lng:c.baseLng,radio_m:c.radio,validar_ubicacion:c.validarUbic,hora_ini:c.horaIni,hora_fin:c.horaFin,actualizado:new Date().toISOString()});
+  if(error){toast(/pn_config_publica|relation|schema/i.test(error.message)?'Guardado en el Panel, pero falta ejecutar supabase-horas.sql en Supabase':'No se pudo publicar la configuración: '+error.message);render();return}}
+ render();toast('Registro de horas guardado')}
+function horasFichaHTML(pid,y){const R=[y+'-01-01',y+'-12-31'];const t=sumHoras(pid,R[0],R[1]);const sd=saldoDesc(pid);
+ return`<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+ <div class="kpi info"><div class="l">Horas normales</div><div class="v" style="font-size:20px">${hfmt(t.normal)}</div><div class="s">${t.dias} días en la unidad</div></div>
+ <div class="kpi info"><div class="l">Extra presencial</div><div class="v" style="font-size:20px">${hfmt(t.extra)}</div></div>
+ <div class="kpi info"><div class="l">Desde casa</div><div class="v" style="font-size:20px">${hfmt(t.remoto)}</div></div>
+ <div class="kpi info"><div class="l">Turnos</div><div class="v" style="font-size:20px">${t.turnos}</div><div class="s">${hfmt(t.turno)}</div></div>
+ <div class="kpi ${sd>0?'warn':'good'}"><div class="l">Descansos pendientes</div><div class="v" style="font-size:20px">${sd}</div><div class="s">${t.descansos} tomados en el año</div></div></div>`}
+
 /* ============ CONFIGURACIÓN / RESPALDO ============ */
-function rConfig(){const c=db.config;setTimeout(loadSnaps,0);return`<div class="grid g2"><div class="card"><h2>Datos generales y umbrales de alerta</h2><div class="form">
+function rConfig(){const c=db.config;setTimeout(loadSnaps,0);return`${horasConfigHTML()}<div style="height:14px"></div><div class="grid g2"><div class="card"><h2>Datos generales y umbrales de alerta</h2><div class="form">
  <label class="f">Unidad<input id="c_u" value="${esc(c.unidad)}"></label><label class="f">Dependencia<input id="c_d" value="${esc(c.dependencia)}"></label>
  <label class="f full">Jefe (aparece en los informes)<input id="c_j" value="${esc(c.jefe)}" placeholder="Grado, nombre y cargo"></label>
  <label class="f">Alerta "sin novedad" a los … días<input type="number" min="1" id="c_sn" value="${c.diasSinNovedad}"></label>
@@ -799,7 +969,7 @@ async function logout(){if(dirty&&!confirm('Hay cambios que todavía no se subie
 async function startApp(){try{localStorage.setItem('pn_last_uid',JSON.stringify({id:user.id,email:user.email}))}catch(e){}
  $('hBtns').style.display='';db=defDB();remoteVer=0;dirty=false;
  try{const c=JSON.parse(localStorage.getItem(cacheKey())||'null');if(c){db=normalize(c.db);remoteVer=c.ver||0;dirty=!!c.dirty}}catch(e){}
- render();await pull()}
+ render();await pull();loadRegs()}
 async function boot(){
  if(typeof SUPABASE_URL==='undefined'||!SUPABASE_URL||/PEGAR/.test(SUPABASE_URL)||!window.supabase){$('main').innerHTML='<div class="card login"><h2>Falta configurar</h2><p class="small">Completá <b>config.js</b> con la URL y la clave de tu proyecto de Supabase (ver la guía).</p></div>';$('hBtns').style.display='none';return}
  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -812,6 +982,7 @@ window.addEventListener('online',async()=>{if(!sb)return;if(user&&user.offline){
 window.addEventListener('offline',()=>{if(user)setSync('off')});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user&&!pushing)pull()});
 setInterval(()=>{if(user&&document.visibilityState==='visible'&&!dirty&&!pushing&&!$('modal').classList.contains('on'))pull()},60*1000);
+setInterval(()=>{if(user&&document.visibilityState==='visible'&&(ui.view==='horas'||ui.view==='tablero'||ui.view==='presentismo'))loadRegs()},2*60*1000);
 let _day=today();setInterval(()=>{if(user&&(today()!==_day||ui.view==='tablero')){_day=today();if(!$('modal').classList.contains('on'))render()}},5*60*1000);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
