@@ -201,12 +201,16 @@ const GRADOS=['Soldado Voluntario','Cabo','Cabo Principal','Suboficial Auxiliar'
 const rangoG=g=>{const n=normTxt(g);const i=GRADOS.findIndex(x=>normTxt(x)===n);return i<0?-1:(GRADOS[i]==='Personal Civil'?-0.5:i)};
 const encargadoDe=sec=>{const id=(db.config.encargados||{})[sec];const p=P(id);return p&&!p.baja&&p.seccion===sec?p:null};
 const esEncargado=p=>!!p&&encargadoDe(p.seccion)===p;
-const ordP=(a,b)=>(a.baja-b.baja)||(db.config.secciones.indexOf(a.seccion)-db.config.secciones.indexOf(b.seccion))||a.seccion.localeCompare(b.seccion)||(esEncargado(b)-esEncargado(a))||(rangoG(b.grado)-rangoG(a.grado))||a.apellido.localeCompare(b.apellido);
+const encGeneral=()=>{const p=P(db.config.encargadoGeneral);return p&&!p.baja?p:null};
+const esEncGen=p=>!!p&&encGeneral()===p;
+const nombreArea=()=>(db.config.dependencia||'').replace(/^jefatura( de)?\s*/i,'').trim()||'la dependencia';
+const badgeEnc=p=>esEncGen(p)?` <span class="pill" style="border-color:var(--accent);color:#fff;background:var(--accent)">Encargado de ${esc(nombreArea())}</span>`:esEncargado(p)?' <span class="pill" style="border-color:var(--accent);color:var(--accent)">Encargado</span>':'';
+const ordP=(a,b)=>(a.baja-b.baja)||(db.config.secciones.indexOf(a.seccion)-db.config.secciones.indexOf(b.seccion))||a.seccion.localeCompare(b.seccion)||(esEncGen(b)-esEncGen(a))||(esEncargado(b)-esEncargado(a))||(rangoG(b.grado)-rangoG(a.grado))||a.apellido.localeCompare(b.apellido);
 const LVL={crit:{n:'CRÍTICO',o:0},serious:{n:'URGENTE',o:1},warn:{n:'ATENCIÓN',o:2},info:{n:'INFO',o:3}};
 const VIEWS=[['tablero','Tablero'],['tareas','Tareas y novedades'],['personal','Personal'],['presentismo','Presentismo'],['horas','Horas'],['informes','Informes'],['config','Configuración']];
 
 /* ============ DATOS ============ */
-function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],encargados:{},ultimoRespaldo:null,horaIni:'08:30',horaFin:'14:30',tolerancia:10,feriados:[],baseLat:null,baseLng:null,radio:1000,validarUbic:true,tiposTurno:[{id:1,sigla:'G',nombre:'Guardia 24 h',inicio:'08:30',fin:'08:30'}]},personal:[],tareas:[],novPersonal:[],presentismo:{},turnos:[],seq:1}}
+function defDB(){return{config:{unidad:'BAM Resistencia',dependencia:'Jefatura de Servicios Especiales',jefe:'',diasSinNovedad:3,diasAviso:2,diasSuspMax:15,secciones:['Comunicaciones e Informática','Meteorología','Jefatura'],encargados:{},encargadoGeneral:null,ultimoRespaldo:null,horaIni:'08:30',horaFin:'14:30',tolerancia:10,feriados:[],baseLat:null,baseLng:null,radio:1000,validarUbic:true,tiposTurno:[{id:1,sigla:'G',nombre:'Guardia 24 h',inicio:'08:30',fin:'08:30'}]},personal:[],tareas:[],novPersonal:[],presentismo:{},turnos:[],seq:1}}
 function normalize(d){const b=defDB();d=d||{};(d.novPersonal||[]).forEach(n=>{if(n.tipo==='Licencia anual')n.tipo='Licencia anual reglamentaria'});return Object.assign(b,d,{config:Object.assign(b.config,d.config||{})})}
 let db=defDB();
 /* ---- Sincronización con Supabase ---- */
@@ -503,25 +507,27 @@ function estadoNov(n){const t=today();if(n.parcial)return n.desde>t?{l:'info',t:
 function rPersonal(){const t=today();const act=db.personal.slice().sort(ordP);
  let nov=db.novPersonal.slice().sort((a,b)=>b.desde.localeCompare(a.desde));
  if(ui.nf==='vigentes')nov=nov.filter(n=>{const e=estadoNov(n);return e.t==='Vigente'||e.t==='Próxima'||e.t==='Hoy'||e.l==='crit'});
- const secs=[...new Set(act.filter(p=>!p.baja).map(p=>p.seccion))];const bajas=act.filter(p=>p.baja);
+ const eg=encGeneral();const secs=[...new Set(act.filter(p=>!p.baja&&p!==eg).map(p=>p.seccion))];const bajas=act.filter(p=>p.baja);
  const fila=p=>{const e=estadoPersona(p.id,t);const na=db.tareas.filter(x=>x.respId===p.id&&!CERRADOS.includes(x.estado)).length;
-  return`<tr class="click" onclick="openPersona(${p.id})" style="${p.baja?'opacity:.5':''}"><td><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b>${p.nombre?', '+esc(p.nombre):''}${esEncargado(p)?' <span class="pill" style="border-color:var(--accent);color:var(--accent)">Encargado</span>':''}${p.baja?' <span class="pill">Baja</span>':''}<div class="muted small">${esc([p.escalafon,p.especialidad].filter(Boolean).join(' · '))}</div></td><td class="small hm">${esc(p.funcion||'')}</td><td class="small">${e?esc(e.t):'<span class="muted">Sin cargar</span>'}</td><td>${na}</td></tr>`};
+  return`<tr class="click" onclick="openPersona(${p.id})" style="${p.baja?'opacity:.5':''}"><td><b>${esc((p.grado?p.grado+' ':'')+p.apellido)}</b>${p.nombre?', '+esc(p.nombre):''}${badgeEnc(p)}${p.baja?' <span class="pill">Baja</span>':''}<div class="muted small">${esc([p.escalafon,p.especialidad].filter(Boolean).join(' · '))}</div></td><td class="small hm">${esc(p.funcion||'')}</td><td class="small">${e?esc(e.t):'<span class="muted">Sin cargar</span>'}</td><td>${na}</td></tr>`};
  return`<div class="grid g2"><div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Nómina <small>${db.personal.filter(p=>!p.baja).length} personas</small></h2><div class="spacer"></div><button class="btn primary sm" onclick="openPersona()">＋ Agregar persona</button></div>
  ${act.length?`<div class="tw"><table><thead><tr><th>Personal</th><th class="hm">Función</th><th>Hoy</th><th>Tareas abiertas</th></tr></thead><tbody>
- ${secs.map(sc=>{const L=act.filter(p=>!p.baja&&p.seccion===sc);const en=encargadoDe(sc);return`<tr><td colspan="4" style="background:var(--surface-2)"><b>${esc(sc)}</b> <span class="muted small">· ${L.length} ${L.length===1?'persona':'personas'}${en?' · Encargado: '+esc(pshort(en.id)):' · sin encargado asignado'}</span></td></tr>`+L.map(fila).join('')}).join('')}
+ ${eg?`<tr><td colspan="4" style="background:var(--surface-2)"><b>Encargado de ${esc(nombreArea())}</b></td></tr>${fila(eg)}`:`<tr><td colspan="4" class="small muted">Sin encargado de ${esc(nombreArea())} asignado (se marca en la ficha de la persona).</td></tr>`}
+ ${secs.map(sc=>{const L=act.filter(p=>!p.baja&&p.seccion===sc&&p!==eg);const en=encargadoDe(sc);return`<tr><td colspan="4" style="background:var(--surface-2)"><b>${esc(sc)}</b> <span class="muted small">· ${L.length} ${L.length===1?'persona':'personas'}${en?' · Encargado: '+esc(pshort(en.id)):' · sin encargado asignado'}</span></td></tr>`+L.map(fila).join('')}).join('')}
  ${bajas.length?`<tr><td colspan="4" style="background:var(--surface-2)"><b>Ya no están a cargo</b> <span class="muted small">· ${bajas.length}</span></td></tr>`+bajas.map(fila).join(''):''}</tbody></table></div>`:'<div class="empty">Todavía no cargaste personal. Tocá <b>＋ Agregar persona</b>.</div>'}</div>
  <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Novedades de personal</h2><select onchange="ui.nf=this.value;render()">${opts([{v:'vigentes',l:'Vigentes, próximas y vencidas'},{v:'todas',l:'Todas'}],ui.nf)}</select><div class="spacer"></div><button class="btn primary sm" onclick="openNovForm()">＋ Novedad</button></div>
  ${nov.length?`<div class="tw"><table><thead><tr><th>Personal</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead><tbody>${nov.map(n=>{const e=estadoNov(n);return`<tr class="click" onclick="openNovForm(${n.id})"><td class="small"><b>${esc(pname(n.pid))}</b>${n.ref?`<div class="muted">${esc(n.ref)}</div>`:''}</td><td class="small">${esc(n.tipo)}${novDet(n)?`<div class="muted">${esc(novDet(n))}</div>`:''}</td><td class="small">${fmt(n.desde)}</td><td class="small">${n.parcial?'—':fmt(n.hasta)}</td><td><span class="lv"><span class="dot d-${e.l}"></span>${e.t}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Sin novedades de personal</div>'}</div></div>`}
 function openPersona(id,y,pre){y=y||pd(today()).getFullYear();const p=id?P(id):Object.assign({grado:'',apellido:'',nombre:'',seccion:db.config.secciones[0]||'',funcion:'',escalafon:'',especialidad:'',obs:'',baja:false},pre||{});
  const dlv=k=>[...new Set(db.personal.map(x=>x[k]).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}">`).join('');
  const nov=id?db.novPersonal.filter(n=>n.pid===id).sort((a,b)=>b.desde.localeCompare(a.desde)):[];const ts=id?db.tareas.filter(x=>x.respId===id&&!CERRADOS.includes(x.estado)):[];
- modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+pinHTML(id)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}${id&&esEncargado(p)?`<p class="small"><span class="pill" style="border-color:var(--accent);color:var(--accent)">Encargado de ${esc(p.seccion)}</span></p>`:''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
+ modal(id?esc(pname(id)):'Agregar persona',`${id?fichaHTML(id,y)+pinHTML(id)+'<details><summary style="cursor:pointer;font-weight:600;margin-bottom:10px">Datos personales (editar)</summary>':''}${id&&(esEncGen(p)||esEncargado(p))?`<p class="small">${esEncGen(p)?badgeEnc(p):`<span class="pill" style="border-color:var(--accent);color:var(--accent)">Encargado de ${esc(p.seccion)}</span>`}</p>`:''}<div class="form"><label class="f">Grado<input id="p_gr" list="dlg" value="${esc(p.grado)}"><datalist id="dlg">${GRADOS.map(g=>`<option value="${g}">`).join('')}</datalist></label>
  <label class="f">Sección<select id="p_sec">${opts(db.config.secciones,p.seccion)}</select></label>
  <label class="f">Apellido *<input id="p_ap" value="${esc(p.apellido)}"></label><label class="f">Nombre<input id="p_no" value="${esc(p.nombre)}"></label>
  <label class="f">Escalafón<input id="p_esc" list="dle" value="${esc(p.escalafon||'')}"><datalist id="dle">${dlv('escalafon')}</datalist></label>
  <label class="f">Especialidad<input id="p_esp" list="dlp" value="${esc(p.especialidad||'')}"><datalist id="dlp">${dlv('especialidad')}</datalist></label>
  <label class="f full">Función / puesto<input id="p_fu" value="${esc(p.funcion)}" placeholder="Ej.: Encargado de sección, Operador de radio, Observador"></label>
- <label class="full row small"><input type="checkbox" id="p_enc" ${id&&esEncargado(p)?'checked':''}> Encargado de su sección (reemplaza al encargado actual, si hay)</label>
+ <label class="full row small"><input type="checkbox" id="p_eg" ${id&&esEncGen(p)?'checked':''} onchange="if(this.checked)$('p_enc').checked=false"> Encargado de ${esc(nombreArea())} (por encima de los encargados de sección; reemplaza al actual)</label>
+ <label class="full row small"><input type="checkbox" id="p_enc" ${id&&esEncargado(p)?'checked':''} onchange="if(this.checked)$('p_eg').checked=false"> Encargado de su sección (reemplaza al encargado actual, si hay)</label>
  <label class="f full">Observaciones<textarea id="p_ob">${esc(p.obs||'')}</textarea></label>
  <label class="full row small"><input type="checkbox" id="p_bj" ${p.baja?'checked':''}> Ya no está a mi cargo (pase, baja). Se conserva el historial.</label></div>${id?'</details>':''}
  ${id?`<h2 style="font-size:14px;margin-top:16px">Tareas abiertas (${ts.length})</h2>${ts.map(x=>`<div class="small"><a href="#" onclick="openTarea(${x.id});return false">${esc(x.titulo)}</a> · ${x.estado} · plazo ${fmt(x.plazo)}</div>`).join('')||'<div class="muted small">Ninguna</div>'}
@@ -532,14 +538,15 @@ function savePersona(id,otra){const ap=val('p_ap');if(!ap){toast('Falta el apell
  const d={grado:val('p_gr'),apellido:ap,nombre:val('p_no'),seccion:val('p_sec'),escalafon:val('p_esc'),especialidad:val('p_esp'),funcion:val('p_fu'),obs:val('p_ob'),baja:$('p_bj').checked};
  if(!id&&db.personal.some(x=>!x.baja&&normTxt(x.apellido)===normTxt(ap)&&normTxt(x.nombre)===normTxt(d.nombre))&&!confirm('Ya hay una persona con ese apellido y nombre. ¿Agregarla igual?'))return;
  let p;if(id){p=P(id);const prevSec=p.seccion;Object.assign(p,d);if(prevSec!==d.seccion&&(db.config.encargados||{})[prevSec]===id)delete db.config.encargados[prevSec]}else{p=Object.assign({id:nid()},d);db.personal.push(p)}
- db.config.encargados=db.config.encargados||{};const enc=$('p_enc').checked&&!d.baja;
+ db.config.encargados=db.config.encargados||{};const eg=$('p_eg').checked&&!d.baja;const enc=$('p_enc').checked&&!d.baja&&!eg;
+ if(eg)db.config.encargadoGeneral=p.id;else if(db.config.encargadoGeneral===p.id)db.config.encargadoGeneral=null;
  if(enc)db.config.encargados[d.seccion]=p.id;else if(db.config.encargados[d.seccion]===p.id)delete db.config.encargados[d.seccion];
  if(user&&!user.offline&&PINS[p.id])sb.from('pn_personal_pin').update({nombre:pshort(p.id)+(p.nombre?', '+p.nombre:'')}).eq('persona_id',p.id).then(()=>{});
  save();closeM();render();toast(id?'Datos guardados':(pname(p.id)+' agregado'));
  if(otra)openPersona(null,null,{seccion:d.seccion,escalafon:d.escalafon,especialidad:d.especialidad})}
 function delPersona(id){const used=db.tareas.some(x=>x.respId===id)||db.novPersonal.some(n=>n.pid===id);
  if(used){alertBox('Esta persona tiene tareas o novedades registradas. Para no perder el historial, marcá "Ya no está a mi cargo" en lugar de eliminarla.');return}
- if(!confirm('¿Eliminar a '+pname(id)+'?'))return;Object.keys(db.config.encargados||{}).forEach(k=>{if(db.config.encargados[k]===id)delete db.config.encargados[k]});db.personal=db.personal.filter(p=>p.id!==id);save();closeM();render()}
+ if(!confirm('¿Eliminar a '+pname(id)+'?'))return;Object.keys(db.config.encargados||{}).forEach(k=>{if(db.config.encargados[k]===id)delete db.config.encargados[k]});if(db.config.encargadoGeneral===id)db.config.encargadoGeneral=null;db.personal=db.personal.filter(p=>p.id!==id);save();closeM();render()}
 function alertBox(m){toast(m)}
 function openNovForm(id,pre){const n=id?db.novPersonal.find(x=>x.id===id):Object.assign({pid:'',tipo:'Licencia anual reglamentaria',desde:today(),hasta:'',ref:'',obs:'',alta:false,parcial:false,horaDesde:'',horaHasta:'',lugar:'',autorizo:''},pre||{});
  if(!db.personal.length){toast('Primero cargá tu personal');return}
@@ -614,7 +621,7 @@ function rInformes(){const r=ui.rep;let R;if(r.tipo==='pers'){R=[r.a||rango('mes
  <button class="btn sm" onclick="exportInforme()">Exportar CSV</button>
  <button class="btn primary sm" onclick="window.print()">Imprimir / Guardar PDF</button></div>
  <div class="card rep"><div class="rep-h"><div class="muted small">${esc(c.unidad)} · ${esc(c.dependencia)}</div><h2>${pid?'Informe individual – '+esc(pname(pid)):'Informe de actividades'}${sec?' – '+esc(sec):''}</h2>
- ${sec&&encargadoDe(sec)?`<div class="small">Encargado de sección: ${esc(pname(encargadoDe(sec).id))}</div>`:''}${pid&&P(pid)?`<div class="small">${esc([P(pid).seccion,P(pid).escalafon,P(pid).especialidad,P(pid).funcion].filter(Boolean).join(' · '))}</div>`:''}
+ ${!pid&&encGeneral()?`<div class="small">Encargado de ${esc(nombreArea())}: ${esc(pname(encGeneral().id))}</div>`:''}${sec&&encargadoDe(sec)?`<div class="small">Encargado de sección: ${esc(pname(encargadoDe(sec).id))}</div>`:''}${pid&&P(pid)?`<div class="small">${esc([P(pid).seccion,P(pid).escalafon,P(pid).especialidad,P(pid).funcion].filter(Boolean).join(' · '))}</div>`:''}
  <div class="small">Período: <b>${fmt(R[0])} al ${fmt(R[1])}</b> · Generado el ${fmt(t)}${c.jefe?' · '+esc(c.jefe):''}</div></div>
  <section><div class="kpis">
   <div class="kpi info"><div class="l">Tareas recibidas / ordenadas</div><div class="v">${nuevas.length}</div></div>
