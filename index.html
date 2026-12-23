@@ -9,6 +9,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Novedades">
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--surface:#fff;--surface-2:#f7f8fa;--text:#191919;--text-2:#666;--border:#e2e4e8;--accent:#257de0;--accent-soft:#e8f1fc;--series-1:#257de0;--violet:#6a4ce2;
 --crit:#dc3c3d;--serious:#f18a59;--warn:#fbb315;--good:#0aac23;--info:#257de0;--crit-soft:#fdecec;--warn-soft:#fff6df;--serious-soft:#fdeee6;--good-soft:#e6f6e9;--info-soft:#e8f1fc}
@@ -126,6 +128,7 @@ tbody tr.click:hover{background:var(--surface-2)}
 .welcome{max-width:640px;margin:40px auto;text-align:center}
 .welcome h2{font-size:20px}
 .sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);padding:4px 10px;border:1px solid var(--border);border-radius:14px;cursor:pointer;white-space:nowrap}
+.sync:empty{display:none}
 .g-pres{grid-template-columns:minmax(380px,1fr) 2fr}
 .prow{display:grid;grid-template-columns:2fr 150px 2fr;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
 .prow input{width:100%}
@@ -152,6 +155,12 @@ tbody tr.click:hover{background:var(--surface-2)}
  .prow{grid-template-columns:1fr}
  input,select,textarea{font-size:16px}
 }
+.inst{max-width:1500px;margin:12px auto 0;padding:0 20px}
+.inst .card{border:2px solid var(--accent);display:flex;gap:12px;align-items:center;padding:12px 14px}
+.inst img{width:44px;height:44px;border-radius:10px;flex:none}
+.inst .txt{flex:1;font-size:13.5px}.inst .txt b{display:block;font-size:14.5px;margin-bottom:2px}
+.inst .x{background:none;border:none;color:var(--text-2);font-size:18px;cursor:pointer;align-self:flex-start}
+@media(max-width:700px){.inst{padding:0 10px}}
 @media print{
  .topbar,.noprint,.modal,.toast{display:none!important}
  body{background:#fff;color:#000;font-size:12px}
@@ -178,6 +187,7 @@ tbody tr.click:hover{background:var(--surface-2)}
  </header>
  <nav id="nav"></nav>
 </div>
+<div class="inst noprint" id="inst"></div>
 <main id="main"></main>
 <div class="modal" id="modal"></div>
 <div class="toast" id="toast"></div>
@@ -1034,6 +1044,25 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(()=>{if(user&&document.visibilityState==='visible'&&!dirty&&!pushing&&!$('modal').classList.contains('on'))pull()},60*1000);
 setInterval(()=>{if(user&&document.visibilityState==='visible'&&(ui.view==='horas'||ui.view==='tablero'||ui.view==='presentismo'))loadRegs()},2*60*1000);
 let _day=today();setInterval(()=>{if(user&&(today()!==_day||ui.view==='tablero')){_day=today();if(!$('modal').classList.contains('on'))render()}},5*60*1000);
+/* ---- Instalación como app ---- */
+let instPrompt=null,instEsperado=false;const UA=navigator.userAgent;
+const enApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const esIOS=/iphone|ipad|ipod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const esMovil=/android|iphone|ipad|ipod|mobile/i.test(UA)||esIOS;
+const esAndroid=/android/i.test(UA),navInterno=/FBAN|FBAV|Instagram|; wv\)|WhatsApp/i.test(UA);
+function instCard(t,x,b){return`<div class="card"><img src="icon-192.png" alt=""><div class="txt"><b>${t}</b>${x}</div>${b||''}<button class="x" onclick="ocultarInst()" aria-label="Cerrar">✕</button></div>`}
+function instUI(){const el=$('inst');if(!el)return;let oc=false;try{oc=localStorage.getItem('pn_inst_oc')===today()}catch(e){}
+ if(enApp()||oc){el.innerHTML='';return}
+ if(instPrompt){el.innerHTML=instCard('Instalá el Panel como app',esMovil?'Queda el ícono «Novedades» en tu celular y abre a pantalla completa.':'Queda como programa en tu computadora, en su propia ventana.','<button class="btn primary" onclick="instalar()">Instalar</button>');return}
+ if(esIOS){const safari=/safari/i.test(UA)&&!/crios|fxios|edgios|gsa\//i.test(UA);
+  el.innerHTML=safari?instCard('Instalá el Panel en tu iPhone','Tocá <b style="display:inline">Compartir</b> (cuadrado con flecha, abajo) y elegí <b style="display:inline">«Agregar a inicio»</b>.'):instCard('Abrí el Panel en Safari','En iPhone la app se instala desde Safari: copiá la dirección y pegala en Safari.');return}
+ if(esAndroid&&instEsperado){el.innerHTML=navInterno?instCard('Abrí el enlace en Chrome','Tocá ⋮ (arriba a la derecha) → «Abrir en Chrome» para poder instalar el Panel.'):instCard('Instalá el Panel como app','Tocá ⋮ (arriba a la derecha) → «Instalar app» o «Agregar a la pantalla principal».');return}
+ el.innerHTML=''}
+async function instalar(){if(!instPrompt)return;instPrompt.prompt();try{const r=await instPrompt.userChoice;if(r&&r.outcome==='accepted')$('inst').innerHTML=instCard('¡Listo!','El Panel se está instalando. Abrilo desde el ícono «Novedades».')}catch(e){}instPrompt=null}
+function ocultarInst(){try{localStorage.setItem('pn_inst_oc',today())}catch(e){}$('inst').innerHTML=''}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instPrompt=e;instUI()});
+window.addEventListener('appinstalled',()=>{instPrompt=null;$('inst').innerHTML=instCard('Panel instalado','Abrilo desde el ícono «Novedades».')});
+setTimeout(()=>{instEsperado=true;instUI()},2500);instUI();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script>

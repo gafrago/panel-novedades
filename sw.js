@@ -1,5 +1,5 @@
 // Permite abrir la app sin conexión. Siempre intenta la versión más nueva primero.
-const CACHE = 'panel-novedades-v4';
+const CACHE = 'panel-novedades-v5';
 const ARCHIVOS = ['./', './index.html', './personal.html', './config.js', './supabase.js', './manifest.json', './manifest-personal.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
